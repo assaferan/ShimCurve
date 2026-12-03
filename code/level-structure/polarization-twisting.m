@@ -68,86 +68,134 @@ intrinsic FindLambda(Q::AlgMatElt, d::RngIntElt, Order::AlgQuatOrd, basis_L::Seq
     return false, _;
 end intrinsic;
 
-intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt) -> BoolElt, AlgQuatElt 
-  {return an element mu of O such that mu^2 + d*disc(O) = 0 if it exists.}
+// Does x^2 - t*x + nn have a root modulo q?
+function has_root_mod(t, nn, q)
+  R := Integers(q);
+  return exists{r : r in R | r^2 - t*r + nn eq 0};
+end function;
+
+// Does an element with minimal polynomial x^2 - t*x + nn lie in some Eichler
+// order of the level of O, locally at each prime dividing the level?
+function embeds_at_level(O, t, nn)
+  M := Discriminant(O) div Discriminant(QuaternionAlgebra(O));
+  return forall{pe : pe in Factorization(M) | has_root_mod(t, nn, pe[1]^pe[2])};
+end function;
+
+// The element of reduced norm m in the lattice spanned by bas (inside B^0)
+// that is least for the majorant |a|x^2+|b|y^2+|ab|z^2 of the standard form,
+// ties broken on standard coordinates; its sign makes the first one positive.
+// Returns false if none has majorant at most maxnorm (0 means no limit).
+function least_element_of_norm(B, bas, m, maxnorm)
+  a, b, _, toS := StandardForm(B);
+  wt := [Rationals() | 1, Abs(a), Abs(b), Abs(a*b)];
+  co := [Eltseq(toS(x)) : x in bas];
+  G := Matrix(Rationals(), 3, 3,
+              [&+[wt[l]*co[r][l]*co[s][l] : l in [1..4]] : r, s in [1..3]]);
+  dd := LCM([Denominator(c) : c in Eltseq(G)]);
+  G := ChangeRing(dd*G, Integers());
+  _, T := LLLGram(G);
+  bas := [&+[T[r][c]*bas[c] : c in [1..3]] : r in [1..3]];
+  G := T*G*Transpose(T);
+  // In coordinates v = (v1, w): nrd(v) = A*v1^2 + (l . w)*v1 + nrd(w).
+  A := Integers()!Norm(bas[1]);
+  l := [Integers()!(Norm(bas[1]+bas[r]) - A - Norm(bas[r])) : r in [2,3]];
+  // Projection of the majorant ellipsoid to w: the Schur complement of G[1,1].
+  S := Matrix(Rationals(), 2, 2, [G[r][c] - G[r][1]*G[1][c]/G[1][1] : r, c in [2,3]]);
+  sd := Denominator(S);
+  W := LatticeWithGram(ChangeRing(sd*S, Integers()));
+  // The majorant bounds |nrd| termwise, so a solution has majorant >= m.
+  // hi is a majorant bound scaled by dd; it doubles, the last pass at maxnorm.
+  hi := 2*dd*m;
+  while true do
+    if maxnorm ne 0 then hi := Min(hi, dd*maxnorm); end if;
+    sols := [];
+    // One of w and -w suffices: the solutions for -w are the negatives.
+    for w in [[0,0]] cat [Eltseq(pr[1]) : pr in ShortVectors(W, sd*hi)] do
+      y := w[1]*bas[2] + w[2]*bas[3];
+      bq := l[1]*w[1] + l[2]*w[2];
+      cq := Integers()!Norm(y) - m;
+      ok, sq := IsSquare(bq^2 - 4*A*cq);
+      if not ok then continue; end if;
+      for r in [-bq + sq, -bq - sq] do
+        if r mod (2*A) ne 0 then continue; end if;
+        v := Vector(Integers(), [r div (2*A)] cat w);
+        mj := (v*G, v);
+        if mj gt hi or IsZero(v) then continue; end if;
+        x := v[1]*bas[1] + y;
+        c := Eltseq(toS(x));
+        if c[Min([l : l in [1..4] | c[l] ne 0])] lt 0 then
+          x := -x; c := [-z : z in c];
+        end if;
+        Append(~sols, <mj, c, x>);
+      end for;
+    end for;
+    if #sols gt 0 then
+      Sort(~sols, func<s1, s2 | s1[1] ne s2[1] select s1[1] - s2[1]
+                  else (s1[2] lt s2[2] select -1 else (s1[2] eq s2[2] select 0 else 1))>);
+      return true, sols[1][3];
+    end if;
+    if maxnorm ne 0 and hi ge dd*maxnorm then break; end if;
+    hi := 2*hi;
+  end while;
+  return false, _;
+end function;
+
+intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt) -> BoolElt, AlgQuatElt
+  {return an element mu of O such that mu^2 + d*disc(O) = 0 if it exists.
+  For a fixed presentation of B (the majorant comes from StandardForm(B)),
+  the answer depends only on O as a lattice. On an Eichler order, mu has the
+  largest S = O meet Q(mu) among the solutions, then the least majorant on the
+  trace zero part. On any other order each candidate search is capped, so the
+  S returned need not be the largest, and false may mean only "not found".}
   assert IsSquarefree(d);
-  disc:=Discriminant(O);
-  B:=QuaternionAlgebra(O);
-  D := Discriminant(B);
-  N := disc div D;
-  Rx<x>:=PolynomialRing(Rationals());
-  Em<v>:=NumberField(x^2+d*disc);
-  Rm:=Order([1,v]);
-  if IsSplittingField(Em,QuaternionAlgebra(O)) then 
-    //Rm:=Order([1,v]);
-    //if N eq 1 then
-    //mu,emb:=Embed(Rm,O);
-    mu, _ := Embed(Em, B);
-    _, nu := InternalConjugatingElement(O, mu);
-    mu := O!(nu*mu*nu^(-1));
-    /*
-    else
-      Ldata := ShimuraCurveLattice(D,N,O);
-      Q := Ldata`Q;
-      basis_L := Ldata`basis_L;
-      f := DefiningPolynomial(Conic(Q));
-      found_point := false;
-      g := f - d*disc;
-      mu := B!1;
-      bound := 10;
-      while not found_point and bound le 100000 do
-        bound *:= 10;
-        for x in [-bound..bound] do
-            for y in [-bound..bound] do
-                for z in [-bound..bound] do
-                    if Evaluate(g, [x,y,z]) eq 0 then
-                       mu := x*basis_L[1] + y*basis_L[2] + z*basis_L[3];
-                       assert Trace(mu) eq 0; assert Norm(mu) eq d*disc; assert mu in O;
-                       return true, B!(mu);
-                    end if;
-                end for;
-            end for;
-        end for;
-      end while;
-    end if;
-    */
-    if not (&and[AbsoluteValue(x) le 2147483647 : x in Eltseq(O!mu)]) then 
-      num_try := 1;
-      mu, emb := Embed(Rm, O: Al:="Search");
-      while not (&and[AbsoluteValue(x) le 2147483647 : x in Eltseq(O!mu)]) and num_try le 10 do 
-        mu, emb := Embed(Rm, O: Al:="Search");
-        num_try +:=1; 
-      end while;
-      if &and[AbsoluteValue(x) le 2147483647 : x in Eltseq(O!mu)] then 
-        assert mu^2+d*disc eq 0;
-        return true, B!(mu);
-      else 
-        a, b, _, _ := StandardForm(B);
-        C := Conic([Em| 1, -a, -b]);
-        CA := AffinePatch(C, 1);
-        CA_Q, CA_Q_to_CA := RestrictionOfScalars(CA, Rationals());
-        bound := 100;
-        pts := PointSearch(CA_Q, bound);
-        while #pts eq 0 and bound le 10000 do 
-          bound *:= 10;
-          pts := PointSearch(CA_Q, bound);
-        end while;
-        if #pts eq 0 then return false, "unable to find mu by naive point search"; end if;
-        CA_Q_K := Domain(CA_Q_to_CA);
-        sol := C!(CA_Q_to_CA(CA_Q_K!Eltseq(pts[1])));
-        g := [Eltseq(sol[1]), Eltseq(sol[2])];
-        mu := B![g[1][1],g[2][1],1,0] / B![g[1][2],g[2][2],0,0];
-        bl, nu := InternalConjugatingElement(O, mu);
-        assert bl;
-        mu := O!(nu*mu*nu^(-1));
-      end if;
-    end if;
-    assert mu in O;
-    assert mu^2+d*disc eq 0;
-    return true, B!(mu);   
-  else 
+  disc := Discriminant(O);
+  B := QuaternionAlgebra(O);
+  n := d*disc;
+  Rx<x> := PolynomialRing(Rationals());
+  if not IsSplittingField(NumberField(x^2 + n), B) then
     return false, _;
   end if;
+  // Over an Eichler order local embeddability implies global (Eichler), so
+  // the search below terminates. Otherwise the local filter is skipped and
+  // each search is capped: it terminates, but may miss mu or the largest S.
+  eichler := IsEichler(O);
+  bO := Basis(O);
+  K := KernelMatrix(Matrix(Integers(), 4, 1, [Integers()!Trace(y) : y in bO]));
+  L0 := [&+[K[r][c]*bO[c] : c in [1..4]] : r in [1..3]];
+  // mu = f*nu with nu in O of trace 0, or nu = 2w - 1 with w in O of trace 1;
+  // candidates by increasing |disc|, so on an Eichler order the first that
+  // occurs gives the largest S.
+  cands := [];
+  for f in [f : f in Divisors(n) | n mod f^2 eq 0] do
+    m := n div f^2;
+    if m mod 4 eq 3 then Append(~cands, <m, f, 1>); end if;
+    Append(~cands, <4*m, f, 0>);
+  end for;
+  Sort(~cands, func<c1, c2 | c1[1] - c2[1]>);
+  for c in cands do
+    m := n div c[2]^2;
+    t := c[3];
+    if eichler and not embeds_at_level(O, t, t eq 1 select (1+m) div 4 else m) then
+      continue;
+    end if;
+    if t eq 0 then
+      bas := L0;
+    else
+      // 2w - 1 runs over the odd coset of Z*(2*w0 - 1) + 2*O^0.
+      if not exists(w0){y : y in bO | IsOdd(Integers()!Trace(y))} then continue; end if;
+      w0 := w0 - (Integers()!Trace(w0) - 1) div 2;
+      H := HermiteForm(Matrix(Integers(), [Eltseq(O!(2*w0 - 1))]
+                       cat [[2*K[r][cc] : cc in [1..4]] : r in [1..3]]));
+      bas := [&+[H[r][cc]*bO[cc] : cc in [1..4]] : r in [1..3]];
+    end if;
+    found, nu := least_element_of_norm(B, bas, m, eichler select 0 else 2^10*n);
+    if found then
+      mu := c[2]*nu;
+      assert mu in O and mu^2 + n eq 0;
+      return true, B!mu;
+    end if;
+  end for;
+  return false, _;
 end intrinsic;
 
 
