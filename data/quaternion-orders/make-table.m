@@ -15,7 +15,7 @@ col_desc = {
  'order_label': 'the label of the quaternion order',
  'mu': 'the polarized element mu, written in terms of the basis of O stored in quaternion_orders; it is the representative of the class: mu = deg_mu*nu with nu the element of the class least for the majorant of the standard form of B, then by its coordinates in 1, i, j, k, signed so that the first nonzero one is positive',
  'deg_mu': 'the degree of the polarized element mu',
- 'nrd_mu': 'the reduced norm of nu = mu/deg_mu, that is disc(O)/deg_mu (the squarefree part of the reduced norm of mu)',
+ 'nrd_mu': 'as currently stored, the reduced norm of nu = mu/deg_mu, that is disc(O)/deg_mu (the squarefree part of the reduced norm of mu); not settled: whether it should be the reduced norm of mu, deg_mu*disc(O), awaits sign-off (D49 in the shimcurve_tickets decision register)',
  'AutmuO_size': 'the size of AutmuO',
  'AutmuO_label': 'the group label of AutmuO',
  'AutmuO_is_cyclic': 'whether AutmuO is cyclic',
