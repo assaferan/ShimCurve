@@ -20,6 +20,10 @@ print "Running tests/regression_aut_mu_O.m";
 load "tests/regression_aut_mu_O.m";
 
 print "";
+print "Running tests/regression_gerbiness.m";
+load "tests/regression_gerbiness.m";
+
+print "";
 print "Running tests/data_roundtrip.m";
 load "tests/data_roundtrip.m";
 
