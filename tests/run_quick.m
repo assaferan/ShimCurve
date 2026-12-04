@@ -15,6 +15,10 @@ print "Running tests/regression_polarized_element.m";
 load "tests/regression_polarized_element.m";
 
 print "";
+print "Running tests/regression_polarized_classes.m";
+load "tests/regression_polarized_classes.m";
+
+print "";
 print "Running tests/regression_aut_mu_O.m";
 load "tests/regression_aut_mu_O.m";
 
