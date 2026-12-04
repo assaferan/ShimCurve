@@ -199,3 +199,26 @@ ok, _ := PCTry(O, 6);
 TestAssert(not ok, "6.150: non-squarefree level is refused");
 ok, _ := PCTry(MaximalOrder(QuaternionAlgebra(Rationals(), -1, -1)), 1);
 TestAssert(not ok, "Definite algebra is refused");
+
+// Labels discB.discO.deg.k and rows of quaternion_orders_polarized.
+O := PCOrder(35, 1); B := QuaternionAlgebra(O);
+_, cls := PCTry(O, 1);
+TestAssertEq([LMFDBLabel(O, r`mu) : r in cls], ["35.35.1.1", "35.35.1.2", "35.35.1.3"],
+             "35.35.1: labels");
+O6 := PCOrder(6, 1);
+TestAssertEq(LMFDBLabel(O6, PolarizedOrderClasses(O6, 2)[1]`mu), "6.6.2.1",
+             "6.6.2.1: a maximal order writes discO = discB");
+B6 := QuaternionAlgebra(Rationals(), 3, -1);
+bas630 := [&+[r[1][k]*Basis(B6)[k] : k in [1..4]]/r[2] : r in
+           [<[1,0,0,0],1>, <[3,-1,-1,3],2>, <[2,-2,-1,1],1>, <[5,-5,-5,5],2>]];
+O630 := QuaternionOrder(bas630);
+TestAssertEq(LMFDBLabel(O630, PolarizedOrderClasses(O630, 1)[1]`mu), "6.30.1.1", "6.30.1.1: label");
+x := PCSmallElements(O, 3, func<y | Abs(Norm(y)) eq 35>)[1];
+row := Split(LMFDBRowEntry(O, -x^-1*cls[2]`mu*x), "|");
+TestAssert(#row eq 16 and row[1] eq "35.35.1.2" and row[11] eq "2" and row[12] eq "-140"
+           and row[13] eq "{ 3, -2, 12 }" and row[14] eq "{ 1, 1 }" and row[15] eq "f" and row[16] eq "2",
+           "35.35.1.2: the row of a conjugate of mu is the row of its class");
+row := Split(LMFDBRowEntry(O630, PolarizedOrderClasses(O630, 1)[1]`mu : OrderBasis := bas630), "|");
+mu := &+[c[k]*bas630[k] : k in [1..4]] where c := eval ReplaceString(ReplaceString(row[3], "{", "["), "}", "]");
+TestAssert(row[1] eq "6.30.1.1" and mu eq PolarizedOrderClasses(O630, 1)[1]`mu,
+           "6.30.1.1: mu is written in the stored basis of O");

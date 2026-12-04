@@ -206,33 +206,47 @@ end intrinsic;
 
 
 
-intrinsic LMFDBLabel(O::AlgQuatOrd,mu::AlgQuatElt) -> MonStgElt
-  {Given a quaternion order O, generate its LMFDB label}
-  B := QuaternionAlgebra(O);
-  D := Discriminant(B);
-  del := DegreeOfPolarizedElement(O, mu);
-  if IsMaximal(O) then
-    return Sprintf("%o.%o", D, del);
-  else
-    return Sprintf("%o.%o.%o", D, Discriminant(O), del);
-  end if;
+intrinsic LMFDBLabel(O::AlgQuatOrd, mu::AlgQuatElt) -> MonStgElt
+  {The LMFDB label discB.discO.deg.k of the polarized order (O, +-mu), where k
+  is the index of its class in PolarizedOrderClasses(O, deg). A maximal order
+  has discO = discB (6.6.2.1); an Eichler order of level N has discO = discB*N
+  (6.30.1.1). Defined for maximal orders and Eichler orders of squarefree level
+  only, as PolarizedOrderClasses is.}
+  c := PolarizedOrderClass(O, mu);
+  return Sprintf("%o.%o.%o.%o", Discriminant(QuaternionAlgebra(O)), Discriminant(O), c`deg, c`k);
 end intrinsic;
 
+// Columns of quaternion_orders_polarized and their types. New columns are
+// appended, so readers indexing the first ten fields are unaffected.
+POLARIZED_COLUMNS := [
+  <"label", "text">, <"order_label", "text">, <"mu", "integer[]">,
+  <"deg_mu", "integer">, <"nrd_mu", "integer">, <"AutmuO_size", "integer">,
+  <"AutmuO_label", "text">, <"AutmuO_is_cyclic", "boolean">,
+  <"AutmuO_generators", "integer[]">, <"Gerby_gen", "integer[]">,
+  <"class_index", "smallint">, <"disc_S", "integer">,
+  <"anticommutant_form", "integer[]">, <"twobit", "integer[]">,
+  <"is_twisting", "boolean">, <"num_pollack", "integer">];
 
+// Header and type row of a polarized table with separator sep; files put a
+// blank line after them.
+function polarized_header(sep)
+  return [Join([c[1] : c in POLARIZED_COLUMNS], sep), Join([c[2] : c in POLARIZED_COLUMNS], sep)];
+end function;
 
+procedure write_polarized_header(fname, sep)
+  f := Open(fname, "w");
+  for l in polarized_header(sep) cat [""] do Puts(f, l); end for;
+  delete f;
+end procedure;
 
-/*
-label, label of (O,mu)
-order_label, text, label of the order D.d-?
-mu, integer[], coefficients of the basis of O that describe mu
-deg_mu, integer, the degree of the associated polarization
-nrd_mu, integer, the reduced norm of mu
-Glabel, text, label of Aut_mu(O) as an abstract group
-is_cyclic, boolean, whether Aut_mu(O) is cyclic or not
-generators, integer[], list of lists (of length 1 or 2) representing the elements of O generating Aut_mu(O) (coefficients in O)
-*/
-
-
+// A sequence (of sequences) of integers in postgres array syntax.
+function pg_array(x)
+  if #x eq 0 then return "{}"; end if;
+  if Type(x[1]) eq SeqEnum then
+    return "{ " cat Join([pg_array(y) : y in x], ", ") cat " }";
+  end if;
+  return "{ " cat Join([Sprint(y) : y in x], ", ") cat " }";
+end function;
 
 // The primitive integral vector in Q^x * x, in the basis of B.
 function PrimitiveCoordinates(x)
@@ -241,241 +255,162 @@ function PrimitiveCoordinates(x)
   return [r div GCD(c) : r in c];
 end function;
 
-intrinsic LMFDBRowEntry(O::AlgQuatOrd, mu::AlgQuatElt) -> MonStgElt
-  {the row of data that makes up the LMFDB table associated to (O,mu)}
-  B:=QuaternionAlgebra(O);
-  D:=Discriminant(B);
-  d:= Discriminant(O);
-  assert mu in O;
+intrinsic LMFDBRowEntry(O::AlgQuatOrd, mu::AlgQuatElt : OrderBasis := [], Separator := "|") -> MonStgElt
+  {The row of quaternion_orders_polarized for the class of the polarized order
+  (O, +-mu), fields separated by Separator. The row describes the class by its
+  representative (PolarizedOrderClasses), which need not be mu: its mu and Aut
+  columns are those of the representative. mu is written in coordinates of
+  OrderBasis, a Z-basis of O (the stored basis of the row of O in
+  quaternion-orders.txt), Basis(O) by default. Defined for maximal orders and
+  Eichler orders of squarefree level only.}
+  B := QuaternionAlgebra(O);
+  D := Discriminant(B);
+  c := PolarizedOrderClass(O, mu);
+  mu := c`mu;
+  label := Sprintf("%o.%o.%o.%o", D, Discriminant(O), c`deg, c`k);
+  labelO := LMFDBLabel(O);
 
-  label:=LMFDBLabel(O,mu);
-  labelO:=LMFDBLabel(O);
+  bas := #OrderBasis eq 0 select [B!b : b in Basis(O)] else [B!b : b in OrderBasis];
+  M := Matrix(Rationals(), [Eltseq(b) : b in bas]);
+  require Abs(Determinant(M)) eq Abs(Determinant(Matrix(Rationals(), [Eltseq(B!b) : b in Basis(O)]))):
+    "OrderBasis must be a Z-basis of O";
+  muO := Eltseq(Solution(M, Vector(Rationals(), Eltseq(mu))));
+  assert forall{x : x in muO | IsIntegral(x)};
+  muO := [Integers() | x : x in muO];
 
-  muO:=Eltseq(O!mu);
-  muO_str:=Sprint(muO);
-  muO_str:=ReplaceString(muO_str,"[","{");
-  muO_str:=ReplaceString(muO_str,"]","}"); 
-
-  deg_mu := DegreeOfPolarizedElement(O,mu);
+  deg_mu := c`deg;
+  // nrd(mu) = deg^2*m with m = disc(O)/deg squarefree, so this is m = nrd(mu/deg).
   nrd_mu := SquarefreeFactorization(Norm(mu));
 
-  AutmuO := Aut(O,mu);
+  AutmuO := Aut(O, mu);
   AutmuO_label := GroupName(Domain(AutmuO));
+  assert #Domain(AutmuO) eq c`aut_size;
 
   // Gerby_gen: a unit of O generating ker(f: Aut_(+-mu)(O) -> Aut(X)), as a
   // primitive integral vector in the basis of B, like AutmuO_generators.
   _, kgen := AutGerbiness(O, mu);
-  Kgen_str := ReplaceString(Sprint(PrimitiveCoordinates(B!kgen)),"[","{");
-  Kgen_str:=ReplaceString(Kgen_str,"]","}");
 
-  is_cyclic := IsCyclic(Domain(AutmuO)) select "t" else "f";
-  if IsCyclic(Domain(AutmuO)) then
-    //AutmuO_generators := [ Eltseq(O!(AutmuO(Domain(AutmuO).1)`element)) ];
-    AutmuO_generators := [ PrimitiveCoordinates(B!(AutmuO(Domain(AutmuO).1)`element)) ];
-  else 
-    //AutmuO_generators := [ Eltseq(O!(AutmuO(Domain(AutmuO).i)`element)) : i in [1,2] ];
-    AutmuO_generators := [ PrimitiveCoordinates(B!(AutmuO(Domain(AutmuO).i)`element)) : i in [1,2] ];
-  end if;
+  is_cyclic := IsCyclic(Domain(AutmuO));
+  ngens := is_cyclic select 1 else 2;
+  AutmuO_generators := [PrimitiveCoordinates(B!(AutmuO(Domain(AutmuO).i)`element)) : i in [1..ngens]];
 
-
-  AutmuO_generators_str := [ Sprintf("%o",lst) : lst in AutmuO_generators ];
-  AutmuO_generators_str := Sprint(AutmuO_generators_str);
-  AutmuO_generators_str := ReplaceString(AutmuO_generators_str,"[","{");
-  AutmuO_generators_str := ReplaceString(AutmuO_generators_str,"]","}");
-  //AutmuO_generators_str := Sprintf("%o",AutmuO_generators);
-
-  
-
-
-  return Sprintf("%o|%o|%o|%o|%o|%o|%o|%o|%o|%o",label,labelO,muO_str,deg_mu,nrd_mu,#Domain(AutmuO),AutmuO_label,is_cyclic,AutmuO_generators_str,Kgen_str);
+  fields := [label, labelO, pg_array(muO), Sprint(deg_mu), Sprint(nrd_mu),
+             Sprint(#Domain(AutmuO)), AutmuO_label, is_cyclic select "t" else "f",
+             pg_array(AutmuO_generators), pg_array(PrimitiveCoordinates(B!kgen)),
+             Sprint(c`k), Sprint(c`disc_S), pg_array(c`Q), pg_array(c`g),
+             c`is_twisting select "t" else "f", Sprint(c`num_pollack)];
+  assert #fields eq #POLARIZED_COLUMNS;
+  return Join(fields, Separator);
 end intrinsic;
 
-
-  
-
-intrinsic EnumerateOmu(boundO::RngIntElt: verbose:=true,write:=false) -> Any
-  {loop over polarized Eichler orders (O,mu) of discriminant up to boundO
-  and output their lmfdb row entry}
-
-  if write eq true then
-    filename:=Sprintf("ShimCurve/data/quaternion-orders/quaternion-orders-polarized.m");
-    fprintf filename, "label ? order_label ? mu ? deg_mu ? nrd_mu ? AutmuO_size ? AutmuO_label ? AutmuO_is_cyclic ? AutmuO_generators ? Gerby_gen \n";
-    fprintf filename, "text ? text ? integer[] ? integer ? integer ? integer ? text ? boolean ? integer[] ? integer[]\n";
-    fprintf filename, "\n";
-  end if;
-
-  for D in [6..boundO] do
-    for M in [1..Floor(boundO/D)] do
-      if (Gcd(D, M) eq 1) and (D*M lt boundO) and IsSquarefree(D) and IsEven(#PrimeDivisors(D)) then
-        B:=QuaternionAlgebra(D);
-        O:= Order(MaximalOrder(B), M);
-        for deg in Divisors(D*M) do // want mu to be in N_(B^x)(O)
-          tr,mu := HasPolarizedElementOfDegree(O,deg);
-          if not tr then continue; end if;
-          row:=LMFDBRowEntry(O,mu);
-          if verbose eq true then
-            printf "%o\n",row;
-          end if;
-          if write eq true then
-            filename:=Sprintf("ShimCurve/data/quaternion-orders/quaternion-orders-polarized.m");
-            fprintf filename, "%o\n",row;
-          end if;
-        end for;
+// The orders of quaternion-orders.txt in Directory with reduced discriminant
+// below bound that are maximal or Eichler of squarefree level, as tuples
+// <label, O, stored Z-basis of O>, sorted by discB and then discO.
+function stored_polarizable_orders(Directory, bound)
+  f := Open(Directory cat "quaternion-orders.txt", "r");
+  _ := Gets(f); _ := Gets(f); _ := Gets(f);   // header, types, blank
+  res := [* *];
+  keys := [];
+  line := Gets(f);
+  while not IsEof(line) do
+    fields := Split(line, "|");
+    if #fields ge 7 then
+      B := QuaternionAlgebra(Rationals(), StringToInteger(fields[2]), StringToInteger(fields[3]));
+      nums := eval ReplaceString(ReplaceString(fields[6], "{", "["), "}", "]");
+      dens := eval ReplaceString(ReplaceString(fields[7], "{", "["), "}", "]");
+      bas := [&+[nums[k][c]*Basis(B)[c] : c in [1..4]]/dens[k] : k in [1..4]];
+      O := QuaternionOrder(bas);
+      if Discriminant(O) lt bound and IsSquarefree(Discriminant(O)) then
+        assert LMFDBLabel(O) eq fields[1];
+        Append(~res, <fields[1], O, bas>);
+        Append(~keys, [Discriminant(B), Discriminant(O), #res]);
       end if;
+    end if;
+    line := Gets(f);
+  end while;
+  delete f;
+  Sort(~keys, func<a, b | a[1] ne b[1] select a[1] - b[1] else a[2] - b[2]>);
+  return [* res[k[3]] : k in keys *];
+end function;
+
+// Rows of every class of every degree of the order o = <label, O, basis>.
+function polarized_rows(o, sep, verbose)
+  _, O, bas := Explode(o);
+  rows := [];
+  for deg in Divisors(Discriminant(O)) do
+    for c in PolarizedOrderClasses(O, deg) do
+      row := LMFDBRowEntry(O, c`mu : OrderBasis := bas, Separator := sep);
+      if verbose then printf "%o\n", row; end if;
+      Append(~rows, row);
     end for;
   end for;
+  return rows;
+end function;
 
+intrinsic EnumerateOmu(boundO::RngIntElt : verbose := true, write := false,
+                       Directory := "./data/quaternion-orders/") -> Any
+  {Loop over the maximal orders and Eichler orders of squarefree level of
+  reduced discriminant below boundO, built from their stored bases in
+  quaternion-orders.txt, and over every class of polarized orders (O, +-mu) of
+  every degree, and output their rows of quaternion_orders_polarized. With
+  write, overwrite quaternion-orders-polarized.m ('?'-separated, the file
+  make-table.m loads) with all of them.}
+  filename := Directory cat "quaternion-orders-polarized.m";
+  if write then write_polarized_header(filename, "?"); end if;
+  for o in stored_polarizable_orders(Directory, boundO) do
+    rows := polarized_rows(o, "?", verbose);
+    if write then
+      for row in rows do fprintf filename, "%o\n", row; end for;
+    end if;
+  end for;
   return "";
 end intrinsic;
 
-
-intrinsic EnumerateOmuTxt(boundO::RngIntElt: verbose:=true,write:=false) -> Any
-  {loop over polarized Eichler orders (O,mu) of discriminant up to boundO
-  and output their lmfdb row entry}
-
-  filename_eichler := "./data/quaternion-orders/quaternion-Eichler-orders-polarized.txt";
-  filename_maximal := "./data/quaternion-orders/quaternion-maximal-orders-polarized.txt";
-
-  // Build set of already-computed labels from both files so we can resume.
-  // Maximal orders (M=1) use "D.del"; Eichler orders (M>=2) use "D.DM.del".
-  done_labels := {};
+intrinsic EnumerateOmuTxt(boundO::RngIntElt : verbose := true, write := false,
+                          Directory := "./data/quaternion-orders/") -> Any
+  {As EnumerateOmu, writing '|'-separated rows to
+  quaternion-maximal-orders-polarized.txt (maximal orders) and
+  quaternion-Eichler-orders-polarized.txt (Eichler orders). An existing file
+  with the same header is resumed: orders with a row in it are skipped.}
+  files := [Directory cat "quaternion-maximal-orders-polarized.txt",
+            Directory cat "quaternion-Eichler-orders-polarized.txt"];
+  done_orders := {};
   if write then
-    for fname in [filename_maximal, filename_eichler] do
-      file_exists := false;
+    for fname in files do
       try
-        f := Open(fname, "r"); delete f;
-        file_exists := true;
-      catch e
-        file_exists := false;
-      end try;
-      if file_exists then
         f := Open(fname, "r");
+        have_file := true;
+      catch e
+        have_file := false;
+      end try;
+      if have_file then
+        line := Gets(f);
+        require not IsEof(line) and line eq polarized_header("|")[1]:
+          "Existing " cat fname cat " has a different header; move it aside";
         line := Gets(f);
         while not IsEof(line) do
-          parts := Split(line, "|");
-          if #parts ge 2 and #parts[1] gt 0 and parts[1][1] ge "0" and parts[1][1] le "9" then
-            Include(~done_labels, parts[1]);
+          fields := Split(line, "|");
+          if #fields ge 2 and #line gt 0 and line[1] ge "0" and line[1] le "9" then
+            Include(~done_orders, fields[2]);
           end if;
           line := Gets(f);
         end while;
         delete f;
-      elif fname eq filename_eichler then
-        f := Open(fname, "w"); delete f;
-        fprintf fname, "label | order_label | mu | deg_mu | nrd_mu | AutmuO_size | AutmuO_label | AutmuO_is_cyclic | AutmuO_generators | Gerby_gen \n";
-        fprintf fname, "text | text | integer[] | integer | integer | integer | text | boolean | integer[] | integer[]\n";
-        fprintf fname, "\n";
+      else
+        write_polarized_header(fname, "|");
       end if;
     end for;
   end if;
-
-  // Preload order basis data from quaternion-orders.txt (keyed by label "D.DM") so that
-  // Eichler orders (M>1) are reconstructed from the stored basis rather than recomputed.
-  ord_data := AssociativeArray();
-  try
-    f := Open("./data/quaternion-orders/quaternion-orders.txt", "r"); delete f;
-    f := Open("./data/quaternion-orders/quaternion-orders.txt", "r");
-    _ := Gets(f); _ := Gets(f); _ := Gets(f); // header, types, blank
-    line := Gets(f);
-    while not IsEof(line) do
-      if #line gt 0 then
-        fields := Split(line, "|");
-        if #fields ge 7 and #fields[1] gt 0 and fields[1][1] ge "0" and fields[1][1] le "9" then
-          ord_data[fields[1]] := <fields[2], fields[3], fields[6], fields[7]>;
-        end if;
-      end if;
-      line := Gets(f);
-    end while;
-    delete f;
-  catch e
-    ord_data := AssociativeArray(); // file absent; will fall back to Order(MaximalOrder(B), M)
-  end try;
-
-  for D in [6..boundO] do
-    for M in [1..Floor(boundO/D)] do
-      if IsSquarefree(M) and (Gcd(D, M) eq 1) and (D*M lt boundO) and IsSquarefree(D) and IsEven(#PrimeDivisors(D)) then
-        print(<D, M>);
-        ord_label := Sprintf("%o.%o", D, D*M);
-        if M gt 1 and IsDefined(ord_data, ord_label) then
-          dat := ord_data[ord_label];
-          i_sq := StringToInteger(dat[1]);
-          j_sq := StringToInteger(dat[2]);
-          B := QuaternionAlgebra(Rationals(), i_sq, j_sq);
-          nums   := eval ReplaceString(ReplaceString(dat[3], "{", "["), "}", "]");
-          denoms := eval ReplaceString(ReplaceString(dat[4], "{", "["), "}", "]");
-          bas := Basis(B);
-          gens := [&+[nums[k][c]*bas[c] : c in [1..4]] / denoms[k] : k in [1..4]];
-          print("found basis of O");
-          O := QuaternionOrder(gens);
-        else
-          B := QuaternionAlgebra(D);
-          O := QuaternionOrder(B, M);
-        end if;
-        deg_pol := IsMaximal(O) select D*M else 1;
-        for deg in Divisors(deg_pol) do
-          // Label format: maximal (M=1) "D.del", Eichler (M>=2) "D.DM.del"
-          lbl := M eq 1 select Sprintf("%o.%o", D, deg)
-                            else Sprintf("%o.%o.%o", D, D*M, deg);
-          if lbl in done_labels then
-            if verbose then printf "Skipping %o (already computed)\n", lbl; end if;
-            continue;
-          end if;
-          tr, mu := HasPolarizedElementOfDegree(O, deg);
-          if not tr then continue; end if;
-          row := LMFDBRowEntry(O, mu);
-          if verbose then
-            printf "%o\n", row;
-          end if;
-          if write then
-            // Maximal orders go to filename_maximal, Eichler to filename_eichler
-            target := M eq 1 select filename_maximal else filename_eichler;
-            fprintf target, "%o\n", row;
-          end if;
-        end for;
-      end if;
-    end for;
-  end for;
-
-  return "";
-end intrinsic;
-
-intrinsic EnumerateOmuTxt(boundO::RngIntElt: verbose:=true,write:=false) -> Any
-  {loop over polarized maximal orders (O,mu) of discriminant up to boundO 
-  and polarization up to boundmu and output their lmfdb row entry}
-  
-  if write eq true then 
-    filename:=Sprintf("./data/quaternion-orders/quaternion-orders-polarized.txt");
-    fprintf filename, "label | order_label | mu | deg_mu | nrd_mu | AutmuO_size | AutmuO_label | AutmuO_is_cyclic | AutmuO_generators | Gerby_gen \n";
-    fprintf filename, "text | text | integer[] | integer | integer | integer | text | boolean | integer[] | integer[]\n";
-    fprintf filename, "\n";
-  end if;
-
-  for D in [6..boundO] do
-    if IsSquarefree(D) and IsEven(#PrimeDivisors(D)) then
-      for deg in Divisors(D) do
-        B:=QuaternionAlgebra(D);
-        O:=MaximalOrder(B); 
-        if HasPolarizedElementOfDegree(O,deg) then 
-          tr,mu := HasPolarizedElementOfDegree(O,deg);
-          if verbose eq true then 
-            print(<D,deg>);
-          end if;
-          row:=LMFDBRowEntry(O,mu);
-          if verbose eq true then 
-            printf "%o\n",row;
-          end if;
-          if write eq true then 
-            filename:=Sprintf("./data/quaternion-orders/quaternion-orders-polarized.txt");
-            fprintf filename, "%o\n",row;   
-          end if;
-        end if;
-      end for;
+  for o in stored_polarizable_orders(Directory, boundO) do
+    if o[1] in done_orders then
+      if verbose then printf "Skipping %o (already computed)\n", o[1]; end if;
+      continue;
+    end if;
+    rows := polarized_rows(o, "|", verbose);
+    if write then
+      target := IsMaximal(o[2]) select files[1] else files[2];
+      for row in rows do fprintf target, "%o\n", row; end for;
     end if;
   end for;
-
   return "";
 end intrinsic;
-
-
-
-
-

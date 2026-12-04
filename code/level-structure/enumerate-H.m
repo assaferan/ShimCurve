@@ -272,7 +272,8 @@ function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4,
 	Error("Not implemented for non-Eichler orders at the moment");
     end if;
     s`deg_mu := Integers()!Norm(mu) div Discriminant(O);
-    s`mu_label := Sprintf("%o.%o", s`order_label, s`deg_mu);
+    // discB.discO.deg.k, k the class of (O, +-mu) among those of degree deg_mu.
+    s`mu_label := LMFDBLabel(O, mu);
     // gerbiness = #(S^x/+-1), S = O meet Q(mu), exceeds 1 only for Q(i) or
     // Q(sqrt-3). On an Eichler order (non-Eichler ones raised above) of level
     // N with D > 1, degree 1 means mu^2 = -DN, gcd(D,N) = 1 and D a product of

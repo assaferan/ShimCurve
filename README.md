@@ -67,9 +67,9 @@ This code generates the tables in ```data/genera-tables```, which in turn form t
 We also ran
 ```
 EnumerateO(1000 : Write:=true);
-EnumerateOmu(1000 : Write:=true);
+EnumerateOmu(1000 : write:=true);
 ```
-to generate the tables in ```data/quaternion-orders```, which in turn form the tables ```quaternion_orders``` and ```quaternion_orders_polarized```.
+(and ```EnumerateOmuTxt(1000 : write:=true)``` for the two ```.txt``` files; rows are the isomorphism classes of polarized orders of each degree, for maximal orders and Eichler orders of squarefree level, built from the stored bases in ```quaternion-orders.txt```) to generate the tables in ```data/quaternion-orders```, which in turn form the tables ```quaternion_orders``` and ```quaternion_orders_polarized```.
 
 # Types
 
@@ -108,6 +108,10 @@ true
 ```
 intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt) -> BoolElt, AlgQuatElt 
   {return an element mu of O such that mu^2 + d*disc(O) = 0 if it exists.}
+
+intrinsic PolarizedOrderClasses(O::AlgQuatOrd, deg::RngIntElt) -> SeqEnum[Rec]
+  {the isomorphism classes of polarized orders (O, +-mu) of degree deg, for O maximal or Eichler of
+   squarefree level; the class k has the label discB.discO.deg.k (6.6.2.1, 6.30.1.1)}
 
 intrinsic IsTwisting(O::AlgQuatOrd,mu::AlgQuatElt) -> BoolElt
   {(O,mu) is twisting (of degree del = -mu^2/disc(O)) if there exists chi in O and N_Bx(O)
