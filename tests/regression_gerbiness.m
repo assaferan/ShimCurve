@@ -42,3 +42,44 @@ for DM in [[6,5], [6,7], [10,3], [15,2]] do
     TestSkip(Sprintf("No degree 1 polarized element found for (D,M)=%o", DM));
   end if;
 end for;
+
+// D = 6 records at levels 1, 2, 3 (levels 1 and 2 are computed at 3N):
+// gerbiness = #ker(f), base_gerbiness = #K counting -1 at every level, and
+// aut_gerbiness = #(image of K in Aut_(+-mu)(O)), which enters Gauss-Bonnet.
+O := MaximalOrder(QuaternionAlgebra(6));
+for c in [[1,1,2], [2,3,6], [6,2,4]] do
+  del, gerb, base := Explode(c);
+  _, mu := HasPolarizedElementOfDegree(O, del);
+  TestAssertEq(#SemidirectToNormalizerKernel(O, mu), base, Sprintf("#K for 6.%o", del));
+  for N in [1, 2, 3] do
+    S := GenerateDataForGerbiestSurjectiveH(O, mu, N);
+    TestAssert(#S gt 0, Sprintf("Records exist for 6.%o at level %o", del, N));
+    TestAssertEq({s`gerbiness : s in S}, {gerb},
+                 Sprintf("gerbiness for 6.%o at level %o", del, N));
+    TestAssertEq({s`base_gerbiness : s in S}, {base},
+                 Sprintf("base_gerbiness for 6.%o at level %o", del, N));
+    TestAssertEq({s`aut_gerbiness : s in S}, {gerb},
+                 Sprintf("aut_gerbiness for 6.%o at level %o", del, N));
+  end for;
+end for;
+
+// The genera-table writer has base_gerbiness right after bad_primes.
+_, mu := HasPolarizedElementOfDegree(O, 2);
+S := GenerateDataForGerbiestSurjectiveH(O, mu, 3);
+fn := "tests/tmp_regression_gerbiness.txt";
+f := Open(fn, "w");
+WriteHeaderToFile(f);
+WriteSubgroupsDataToFile(f, S, O);
+delete f;
+lines := [l : l in Split(Read(fn), "\n") | #l gt 0];
+System("rm -f " cat fn);
+cols := Split(lines[1], "?");
+TestAssertEq(#cols, 69, "Genera-table header has 69 columns");
+pos := Index(cols, "base_gerbiness");
+TestAssertEq(pos, Index(cols, "bad_primes") + 1, "base_gerbiness follows bad_primes");
+TestAssertEq(Split(lines[2], "?")[pos], "integer", "base_gerbiness is an integer column");
+rows := [Split(l, "?") : l in lines[3..#lines]];
+TestAssertEq(#rows, #S, "One row per record");
+TestAssertEq({#r : r in rows}, {69}, "Every row has 69 fields");
+TestAssertEq({<r[pos], r[Index(cols, "gerbiness")], r[Index(cols, "aut_gerbiness")]> : r in rows},
+             {<"6", "3", "3">}, "Rows for 6.2 at level 3 carry 6, 3, 3");

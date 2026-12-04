@@ -210,6 +210,7 @@ GP_SHIM_RF := recformat< level : Integers(),
 			 coarse_index,
 			 fine_label,
 			 gerbiness,
+			 base_gerbiness,
        aut_gerbiness,
 			 is_coarse,
 			 psl2label,
@@ -243,9 +244,14 @@ function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4,
     s`index:=Order(G) div order;
     s`coarse_index := s`index;
     s`fuchsian_index:=fuchsian_index;
-    KG_level := (N eq level) select KG else (KG / (KG meet getKernelOfReduction(OmodN, N div level, G meet ONxinGL4)));
-    s`gerbiness:= #KG_level;
+    // gerbiness = #ker(f: Aut_(+-mu)(O) -> Aut(X)); base_gerbiness = #K, -1
+    // included, at every level. KG is K in GL4(Z/N), with N = 3*level when
+    // level <= 2 and #KG = #K asserted, so it is not reduced mod level.
+    s`gerbiness := AutGerbiness(O, mu);
+    s`base_gerbiness := #KG;
     s`aut_gerbiness:=#{GL4ToPair(x, O, Ahom)[1] : x in KG};
+    // ker(f) is the image of K in Aut_(+-mu)(O), and K meets O^x in <-1>.
+    assert s`gerbiness eq s`aut_gerbiness and s`base_gerbiness eq 2*s`gerbiness;
     s`torsion:=PrimaryAbelianInvariants(fixedspace);
     s`Glabel:= N eq level select GroupLabel(Hgp) else 
 	       GroupLabel(Hgp / getKernelOfReduction(OmodN, N div level, G meet ONxinGL4));
@@ -267,6 +273,9 @@ function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4,
     end if;
     s`deg_mu := Integers()!Norm(mu) div Discriminant(O);
     s`mu_label := Sprintf("%o.%o", s`order_label, s`deg_mu);
+    // Degree 1 forces gerbiness 1 on a maximal order (-mu^2 = D is squarefree
+    // and > 3); for other orders this is not asserted.
+    if IsMaximal(O) and s`deg_mu eq 1 then assert s`gerbiness eq 1; end if;
     s`coarse_label := Sprintf("%o.%o.%o", s`level, s`index, s`genus);
     s`fine_label := s`coarse_label;
     s`is_coarse := true;
@@ -431,6 +440,7 @@ GPS_SHIMURA_FIELDS := [
 <"aut_gerbiness","integer">,
 <"autmuO_norms","integer[]">,
 <"bad_primes","integer[]">,
+<"base_gerbiness","integer">,
 <"cm_discriminants","integer[]">,
 <"coarse_class","text">,
 <"coarse_class_num","integer">,
@@ -545,6 +555,7 @@ intrinsic WriteSubgroupsDataToFile(file::IO, subs::SeqEnum[Rec], O::AlgQuatOrd)
       s_fields_assoc["aut_gerbiness"] := s`aut_gerbiness;
       s_fields_assoc["autmuO_norms"] := writeSeqEnum(s`autmuO_norms);
       s_fields_assoc["bad_primes"] := writeSeqEnum(bad_primes);
+      s_fields_assoc["base_gerbiness"] := s`base_gerbiness;
       s_fields_assoc["cm_discriminants"] := "\\N";
       s_fields_assoc["coarse_class"] := s`coarse_class;
       s_fields_assoc["coarse_class_num"] := s`coarse_class_num;
@@ -611,7 +622,7 @@ intrinsic WriteSubgroupsDataToFile(file::IO, subs::SeqEnum[Rec], O::AlgQuatOrd)
 
       s_fields := [* s_fields_assoc[fld[1]] : fld in GPS_SHIMURA_FIELDS *];
       
-      assert #s_fields eq 68;
+      assert #s_fields eq 69;
       fprintf file, strJoin("?", [Sprintf("%o", f) : f in s_fields]) cat "\n";
     end for;
     return;

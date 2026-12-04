@@ -4,8 +4,10 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
     {Outputs data table for the shimura curves X0(D;N), where D a quaternion discriminant and N coprime to D in the box D =< DBound and N <= NBound.}
 
     filename := Sprintf("./data/genera-tables/SignatureTableX0DN_%o_%o.txt", DBound, NBound);
+    header := "label|Glabel|all_degree1_points_known|autmuO_norms|bad_primes|base_gerbiness|cm_discriminants|coarse_class|coarse_class_num|coarse_index|coarse_label|coarse_num|conductor|curve_label|deg_mu|dims|discB|discO|fine_label|fine_num|fuchsian_index|galEnd|generators|genus|genus_minus_rank|gerbiness|aut_gerbiness|has_obstruction|index|is_coarse|is_split|lattice_labels|lattice_x|level|level_is_squarefree|level_radical|level_is_prime|level_is_prime_power|log_conductor|models|mu_label|mults|name|newforms|nu2|nu3|nu4|nu6|num_bad_primes|num_known_degree1_noncm_points|num_known_degree1_points|obstructions|order_label|parents|parents_conj|pointless|power|psl2label|q_gonality|q_gonality_bounds|qbar_gonality|qbar_gonality_bounds|ram_data_elts|rank|reductions|scalar_label|simple|squarefree|torsion|trace_hash|traces\n";
+    mu_label_col := Index(Split(header, "|"), "mu_label");
 
-    // Collect already-computed mu_labels (field 40) so we can resume without recomputing.
+    // Collect already-computed mu_labels so we can resume without recomputing.
     done_keys := {};
     file_exists := false;
     try
@@ -17,18 +19,21 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
     if file_exists then
         f := Open(filename, "r");
         line := Gets(f);
+        // A file with other columns (e.g. without base_gerbiness) cannot be resumed.
+        require IsEof(line) or line cat "\n" eq header :
+            "Existing " cat filename cat " has a different header; move it aside";
         while not IsEof(line) do
             parts := Split(line, "|");
-            if #parts ge 40 and #parts[1] gt 0 and parts[1][1] ge "0" and parts[1][1] le "9" then
-                Include(~done_keys, parts[40]);
+            if #parts ge mu_label_col and #parts[1] gt 0 and parts[1][1] ge "0" and parts[1][1] le "9" then
+                Include(~done_keys, parts[mu_label_col]);
             end if;
             line := Gets(f);
         end while;
         delete f;
     else
         f := Open(filename, "w"); delete f;
-        fprintf filename, "label|Glabel|all_degree1_points_known|autmuO_norms|bad_primes|cm_discriminants|coarse_class|coarse_class_num|coarse_index|coarse_label|coarse_num|conductor|curve_label|deg_mu|dims|discB|discO|fine_label|fine_num|fuchsian_index|galEnd|generators|genus|genus_minus_rank|gerbiness|aut_gerbiness|has_obstruction|index|is_coarse|is_split|lattice_labels|lattice_x|level|level_is_squarefree|level_radical|level_is_prime|level_is_prime_power|log_conductor|models|mu_label|mults|name|newforms|nu2|nu3|nu4|nu6|num_bad_primes|num_known_degree1_noncm_points|num_known_degree1_points|obstructions|order_label|parents|parents_conj|pointless|power|psl2label|q_gonality|q_gonality_bounds|qbar_gonality|qbar_gonality_bounds|ram_data_elts|rank|reductions|scalar_label|simple|squarefree|torsion|trace_hash|traces\n";
-        fprintf filename, "text|text|boolean|integer[]|integer[]|integer[]|text|integer|integer|text|integer|integer[]|text|integer|integer[]|integer|integer|text|integer|integer|text|integer[]|integer|integer|integer|integer|smallint|integer|boolean|boolean|text[]|integer[]|integer|boolean|integer|boolean|boolean|numeric|smallint|text|integer[]|text|text[]|integer|integer|integer|integer|integer|integer|integer|integer[]|text|text[]|integer[]|boolean|boolean|text|integer|integer[]|integer|integer[]|numeric[]|integer|text[]|text|boolean|boolean|integer[]|bigint|integer[]\n\n";
+        fprintf filename, header;
+        fprintf filename, "text|text|boolean|integer[]|integer[]|integer|integer[]|text|integer|integer|text|integer|integer[]|text|integer|integer[]|integer|integer|text|integer|integer|text|integer[]|integer|integer|integer|integer|smallint|integer|boolean|boolean|text[]|integer[]|integer|boolean|integer|boolean|boolean|numeric|smallint|text|integer[]|text|text[]|integer|integer|integer|integer|integer|integer|integer|integer[]|text|text[]|integer[]|boolean|boolean|text|integer|integer[]|integer|integer[]|numeric[]|integer|text[]|text|boolean|boolean|integer[]|bigint|integer[]\n\n";
     end if;
     // Preload AutmuO sizes and mu from precomputed polarized data to avoid live recomputation.
     // Maximal orders (N=1): keyed by D (integer), from quaternion-maximal-orders-polarized.txt.
@@ -143,6 +148,7 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
             coarse_class:="a";
             coarse_class_num:="1";
             eich_key := Sprintf("%o.%o", D, D*N);
+            have_mu := false;
             if N eq 1 and IsDefined(pol_autmuO_size, D) then
                 size_AutmuO := pol_autmuO_size[D];
                 printf "AutmuO size %o found for D=%o, N=%o\n", size_AutmuO, D, N;
@@ -150,9 +156,18 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
                 size_AutmuO := eich_autmuO_size[eich_key];
                 printf "AutmuO size %o found for D=%o, N=%o\n", size_AutmuO, D, N;
             else
-                _, mu := HasPolarizedElementOfDegree(O,1);
+                have_mu, mu := HasPolarizedElementOfDegree(O,1);
                 AutmuO:=Domain(Aut(O,mu));
                 size_AutmuO := #AutmuO;
+            end if;
+            // A stored mu is in the basis of the stored order; use it only if it
+            // is a degree 1 polarization of this O. N = 1 is skipped above, so
+            // only the Eichler data applies.
+            mu_str := IsDefined(eich_mu, eich_key) select eich_mu[eich_key] else "";
+            if not have_mu and mu_str ne "" then
+                mu_c := eval ReplaceString(ReplaceString(mu_str, "{", "["), "}", "]");
+                mu := &+[mu_c[k] * Basis(O)[k] : k in [1..4]];
+                have_mu := mu^2 eq -D*N;
             end if;
             coarse_index:=size_AutmuO;
             genus:=Genus(Gamma);
@@ -174,9 +189,12 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
             galEnd:="\\N";
             generators:="\\N";
             genus_minus_rank:=genus - rank;
-            // gerbiness = aut_gerbiness = 1 because the map
-            // f: Aut_{±mu}(O) --> N_{B^x}(O)/Q^x is injective for all N
-            gerbiness := 1;
+            // gerbiness = #ker(f: Aut_(+-mu)(O) -> Aut(X)) = #(O meet Q(mu))^x/<-1>.
+            // Without mu it is 1: -mu^2 = D*N has squarefree part a multiple of
+            // D >= 6, so O meet Q(mu) has no units beyond +-1.
+            gerbiness := have_mu select AutGerbiness(O, mu) else 1;
+            // K is an extension of ker(f) by K meet O^x = <-1>, so #K = 2 * gerbiness.
+            base_gerbiness := 2 * gerbiness;
             aut_gerbiness := 1;
             has_obstruction:="\\N";
             index:=size_AutmuO;
@@ -227,7 +245,7 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
             torsion:="\\N";
             trace_hash:="\\N";
             traces:="\\N";
-            fprintf filename, Sprintf("%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o\n",label,Glabel,all_degree1_points_known,autmuO_norms,bad_primes,cm_discriminants,coarse_class,coarse_class_num,coarse_index,coarse_label,coarse_num,conductor,curve_label,deg_mu,dims,discB,discO,fine_label,fine_num,fuchsian_index,galEnd,generators,genus,genus_minus_rank,gerbiness,aut_gerbiness,has_obstruction,index,is_coarse,is_split,lattice_labels,lattice_x,level,level_is_squarefree,level_radical,level_is_prime,level_is_prime_power,log_conductor,models,mu_label,mults,name,newforms,nu2,nu3,nu4,nu6,num_bad_primes,num_known_degree1_noncm_points,num_known_degree1_points,obstructions,order_label,parents,parents_conj,pointless,power,psl2label,q_gonality,q_gonality_bounds,qbar_gonality,qbar_gonality_bounds,ram_data_elts,rank,reductions,scalar_label,simple,squarefree,torsion,trace_hash,traces);
+            fprintf filename, Sprintf("%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o\n",label,Glabel,all_degree1_points_known,autmuO_norms,bad_primes,base_gerbiness,cm_discriminants,coarse_class,coarse_class_num,coarse_index,coarse_label,coarse_num,conductor,curve_label,deg_mu,dims,discB,discO,fine_label,fine_num,fuchsian_index,galEnd,generators,genus,genus_minus_rank,gerbiness,aut_gerbiness,has_obstruction,index,is_coarse,is_split,lattice_labels,lattice_x,level,level_is_squarefree,level_radical,level_is_prime,level_is_prime_power,log_conductor,models,mu_label,mults,name,newforms,nu2,nu3,nu4,nu6,num_bad_primes,num_known_degree1_noncm_points,num_known_degree1_points,obstructions,order_label,parents,parents_conj,pointless,power,psl2label,q_gonality,q_gonality_bounds,qbar_gonality,qbar_gonality_bounds,ram_data_elts,rank,reductions,scalar_label,simple,squarefree,torsion,trace_hash,traces);
         end for;
     end for;
     return Sprint("Table produced :)");
