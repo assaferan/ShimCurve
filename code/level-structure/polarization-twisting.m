@@ -143,10 +143,14 @@ end function;
 intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt) -> BoolElt, AlgQuatElt
   {return an element mu of O such that mu^2 + d*disc(O) = 0 if it exists.
   For a fixed presentation of B (the majorant comes from StandardForm(B)),
-  the answer depends only on O as a lattice. On an Eichler order, mu has the
-  largest S = O meet Q(mu) among the solutions, then the least majorant on the
-  trace zero part. On any other order each candidate search is capped, so the
-  S returned need not be the largest, and false may mean only "not found".}
+  the answer depends only on O as a lattice. The mu returned normalizes O.
+  On an Eichler order of squarefree level, mu = d*nu with nu in O (every
+  normalizing mu has this form), mu has the largest S = O meet Q(mu) among
+  them, then the least majorant on the trace zero part, and false means no
+  such mu exists. On any other order candidates not normalizing O are
+  skipped and only the least-majorant nu of each candidate is tested (on a
+  non-Eichler order each search is also capped), so the S returned need not
+  be the largest, and false may mean only "not found".}
   assert IsSquarefree(d);
   disc := Discriminant(O);
   B := QuaternionAlgebra(O);
@@ -159,14 +163,16 @@ intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt) -> BoolElt, Al
   // the search below terminates. Otherwise the local filter is skipped and
   // each search is capped: it terminates, but may miss mu or the largest S.
   eichler := IsEichler(O);
+  // Squarefree level: mu normalizes O iff mu = d*nu, nu in O pure, so f = d.
+  sqf := eichler and IsSquarefree(disc div Discriminant(B));
   bO := Basis(O);
   K := KernelMatrix(Matrix(Integers(), 4, 1, [Integers()!Trace(y) : y in bO]));
   L0 := [&+[K[r][c]*bO[c] : c in [1..4]] : r in [1..3]];
   // mu = f*nu with nu in O of trace 0, or nu = 2w - 1 with w in O of trace 1;
-  // candidates by increasing |disc|, so on an Eichler order the first that
-  // occurs gives the largest S.
+  // candidates by increasing |disc|, so on an Eichler order of squarefree
+  // level the first that occurs gives the largest S.
   cands := [];
-  for f in [f : f in Divisors(n) | n mod f^2 eq 0] do
+  for f in [f : f in Divisors(n) | n mod f^2 eq 0 and (not sqf or f eq d)] do
     m := n div f^2;
     if m mod 4 eq 3 then Append(~cands, <m, f, 1>); end if;
     Append(~cands, <4*m, f, 0>);
@@ -190,9 +196,14 @@ intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt) -> BoolElt, Al
     end if;
     found, nu := least_element_of_norm(B, bas, m, eichler select 0 else 2^10*n);
     if found then
-      mu := c[2]*nu;
+      mu := B!(c[2]*nu);
       assert mu in O and mu^2 + n eq 0;
-      return true, B!mu;
+      // mu^2 is scalar, so mu O mu^-1 in O means mu normalizes O.
+      if not forall{y : y in bO | mu*(B!y)*mu^-1 in O} then
+        assert not sqf;
+        continue;
+      end if;
+      return true, mu;
     end if;
   end for;
   return false, _;
