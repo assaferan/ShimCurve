@@ -255,13 +255,14 @@ intrinsic LMFDBRowEntry(O::AlgQuatOrd, mu::AlgQuatElt) -> MonStgElt
   AutmuO := Aut(O,mu);
   AutmuO_label := GroupName(Domain(AutmuO));
 
-  // gerbiness = 1 because f: Aut_{±mu}(O) --> N_{B^x}(O)/Q^x is injective
-  // this is only correct when the degree of polarization is 1! 
-  // TODO: handle this more generally
-  Kgen := [Eltseq(O!1)];
-  Kgen_str := [ Sprintf("%o",lst) : lst in Kgen ];
-  Kgen_str := Sprint(Kgen_str);
-  Kgen_str:=ReplaceString(Sprint(Kgen_str),"[","{");
+  // Gerby_gen: a unit of O generating ker(f: Aut_(+-mu)(O) -> Aut(X)), as a
+  // primitive integral vector in the basis of B, like AutmuO_generators.
+  _, kgen := AutGerbiness(O, mu);
+  kgen := Eltseq(B!kgen);
+  den := LCM([Denominator(x) : x in kgen]);
+  kgen := [Integers() | den * x : x in kgen];
+  kgen := [x div GCD(kgen) : x in kgen];
+  Kgen_str := ReplaceString(Sprint(kgen),"[","{");
   Kgen_str:=ReplaceString(Kgen_str,"]","}");
 
   is_cyclic := IsCyclic(Domain(AutmuO)) select "t" else "f";

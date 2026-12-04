@@ -83,3 +83,25 @@ TestAssertEq(#rows, #S, "One row per record");
 TestAssertEq({#r : r in rows}, {69}, "Every row has 69 fields");
 TestAssertEq({<r[pos], r[Index(cols, "gerbiness")], r[Index(cols, "aut_gerbiness")]> : r in rows},
              {<"6", "3", "3">}, "Rows for 6.2 at level 3 carry 6, 3, 3");
+
+// Gerby_gen, the last field of a polarized-order row, is one flat primitive
+// integral vector in the basis of B: a rational multiple of a unit of O
+// commuting with mu, whose class in B^x/Q^x has order gerbiness.
+O := MaximalOrder(QuaternionAlgebra(6));
+B := QuaternionAlgebra(O);
+for c in [[1,1], [2,3], [6,2]] do
+  del, gerb := Explode(c);
+  _, mu := HasPolarizedElementOfDegree(O, del);
+  g := Split(LMFDBRowEntry(O, mu), "|")[10];
+  TestAssert(Position(g, "{ {") eq 0, Sprintf("Gerby_gen %o is flat for 6.%o", g, del));
+  v := eval ReplaceString(ReplaceString(g, "{", "["), "}", "]");
+  TestAssertEq(GCD(v), 1, Sprintf("Gerby_gen is primitive for 6.%o", del));
+  x := B!v;
+  ok, r := IsSquare(Norm(x));
+  TestAssert(ok and x/r in O and x*mu eq mu*x,
+             Sprintf("Gerby_gen is a multiple of a unit commuting with mu (6.%o)", del));
+  TestAssertEq(Min([k : k in [1..6] | IsScalar(x^k)]), gerb,
+               Sprintf("Gerby_gen has order gerbiness in B^x/Q^x (6.%o)", del));
+end for;
+_, mu := HasPolarizedElementOfDegree(O, 1);
+TestAssertEq(Split(LMFDBRowEntry(O, mu), "|")[10], "{ 1, 0, 0, 0 }", "Gerby_gen for 6.1");
