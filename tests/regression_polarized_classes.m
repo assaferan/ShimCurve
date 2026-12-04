@@ -176,20 +176,45 @@ TestAssert(forall{<r, x> : r in cls, x in norm_els[1..Min(40, #norm_els)]
                     and PolarizedOrderClass(O, -x^-1*r`mu*x)`k eq r`k},
            "35.35.1: the class of a conjugate of +-mu by N(O) is its class");
 
-// HasPolarizedElementOfDegree returns the representative of class 1.
-for c in [<35,1,1>, <58,1,2>, <87,1,1>, <6,5,1>] do
+// HasPolarizedElementOfDegree returns the representative of class 1, though
+// it lists the classes of the least disc S only. Two copies of O, so that
+// neither reads the classes cached by the other.
+hp_cases := [<D, 1, 1> : D in [6..399] | MoebiusMu(D) eq 1]
+  cat [<35,1,5>, <58,1,2>, <87,1,3>, <6,5,1>, <6,5,2>, <6,5,3>, <6,5,30>, <26,11,1>,
+       <26,11,13>, <15,2,1>, <15,2,5>, <21,5,7>, <10,3,1>, <22,7,2>, <35,3,1>, <14,5,7>];
+bad := [];
+for c in hp_cases do
   D, N, deg := Explode(c);
   O := PCOrder(D, N);
   tr, mu := HasPolarizedElementOfDegree(O, deg);
-  _, cls := PCTry(O, deg);
-  TestAssert(tr and mu eq cls[1]`mu, Sprintf("HasPolarizedElementOfDegree is class 1 for %o.%o.%o", D, D*N, deg));
+  ok, cls := PCTry(QuaternionOrder(Integers(), [QuaternionAlgebra(O)!b : b in Basis(O)]), deg);
+  if not (ok and (#cls eq 0 select not tr else tr and mu eq cls[1]`mu)) then
+    Append(~bad, Sprintf("%o.%o.%o", D, D*N, deg));
+  end if;
 end for;
+TestAssert(#bad eq 0 and exists{c : c in hp_cases | c[3] gt 1 and c[2] gt 1},
+           Sprintf("HasPolarizedElementOfDegree is class 1 on %o cases; differs on %o", #hp_cases, bad));
 
 // The count check: a search cut off before Eichler's count is met errs
 // instead of returning fewer classes.
 O := PCOrder(335, 1);
 ok, err := PCTry(O, 1 : SearchBound := 400);
 TestAssert(not ok and "Eichler's count" in err, "335.335.1: a truncated search errs");
+
+// The default SearchBound stops a search for an overstated count, with the
+// error, instead of running on.
+for c in [<6,1,1>, <35,1,1>, <6,5,1>] do
+  D, N, deg := Explode(c);
+  t := Cputime();
+  try
+    _ := PolarizedOrderClasses(PCOrder(D, N), deg : CountExcess := 1);
+    ok, err := true, "";
+  catch e
+    ok, err := false, e`Object;
+  end try;
+  TestAssert(not ok and "Eichler's count" in err and Cputime(t) lt 60,
+             Sprintf("%o.%o.%o: an overstated count stops at the default bound (%o s)", D, D*N, deg, Cputime(t)));
+end for;
 
 // Out of scope: non-squarefree level (6.150) and definite algebras.
 B := QuaternionAlgebra(Rationals(), 3, -1);
