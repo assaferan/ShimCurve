@@ -25,6 +25,10 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
         while not IsEof(line) do
             parts := Split(line, "|");
             if #parts ge mu_label_col and #parts[1] gt 0 and parts[1][1] ge "0" and parts[1][1] le "9" then
+                // Older files have mu_labels order_label.deg ("6.5.1"), which
+                // are not the class labels discB.discO.1.k: do not mix them.
+                require #Split(parts[mu_label_col], ".") eq 4:
+                    "Existing " cat filename cat " has mu_labels of the old format (" cat parts[mu_label_col] cat "); move it aside";
                 Include(~done_keys, parts[mu_label_col]);
             end if;
             line := Gets(f);

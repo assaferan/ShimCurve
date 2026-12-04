@@ -271,9 +271,11 @@ intrinsic LMFDBRowEntry(O::AlgQuatOrd, mu::AlgQuatElt : OrderBasis := [], Separa
   labelO := LMFDBLabel(O);
 
   bas := #OrderBasis eq 0 select [B!b : b in Basis(O)] else [B!b : b in OrderBasis];
-  M := Matrix(Rationals(), [Eltseq(b) : b in bas]);
-  require Abs(Determinant(M)) eq Abs(Determinant(Matrix(Rationals(), [Eltseq(B!b) : b in Basis(O)]))):
+  // bas is a Z-basis of O iff it lies in O with a unimodular coordinate matrix.
+  require #bas eq 4 and forall{b : b in bas | b in O}
+          and Abs(Determinant(Matrix(Integers(), [Eltseq(O!b) : b in bas]))) eq 1:
     "OrderBasis must be a Z-basis of O";
+  M := Matrix(Rationals(), [Eltseq(b) : b in bas]);
   muO := Eltseq(Solution(M, Vector(Rationals(), Eltseq(mu))));
   assert forall{x : x in muO | IsIntegral(x)};
   muO := [Integers() | x : x in muO];
@@ -371,7 +373,9 @@ intrinsic EnumerateOmuTxt(boundO::RngIntElt : verbose := true, write := false,
   {As EnumerateOmu, writing '|'-separated rows to
   quaternion-maximal-orders-polarized.txt (maximal orders) and
   quaternion-Eichler-orders-polarized.txt (Eichler orders). An existing file
-  with the same header is resumed: orders with a row in it are skipped.}
+  with the same header is resumed: its last order, the only one an
+  interruption can leave incomplete, is dropped and recomputed, and the
+  orders before it are skipped.}
   files := [Directory cat "quaternion-maximal-orders-polarized.txt",
             Directory cat "quaternion-Eichler-orders-polarized.txt"];
   done_orders := {};
@@ -387,15 +391,28 @@ intrinsic EnumerateOmuTxt(boundO::RngIntElt : verbose := true, write := false,
         line := Gets(f);
         require not IsEof(line) and line eq polarized_header("|")[1]:
           "Existing " cat fname cat " has a different header; move it aside";
+        lines := [];
         line := Gets(f);
-        while not IsEof(line) do
-          fields := Split(line, "|");
-          if #fields ge 2 and #line gt 0 and line[1] ge "0" and line[1] le "9" then
-            Include(~done_orders, fields[2]);
-          end if;
-          line := Gets(f);
-        end while;
+        while not IsEof(line) do Append(~lines, line); line := Gets(f); end while;
         delete f;
+        require #lines ge 2 and lines[1] eq polarized_header("|")[2] and lines[2] eq "":
+          "Existing " cat fname cat " has a different header; move it aside";
+        // Rows are written order by order, so only the order of the last
+        // complete row (and a last line cut short) can be incomplete.
+        rows := [Split(l, "|") : l in lines[3..#lines]];
+        keep := [i : i in [1..#rows] | #rows[i] eq #POLARIZED_COLUMNS];
+        if #keep gt 0 then
+          last := rows[keep[#keep]][2];
+          keep := [i : i in keep | rows[i][2] ne last];
+        end if;
+        if #keep lt #rows then
+          if verbose then printf "Dropping %o incomplete rows of %o\n", #rows - #keep, fname; end if;
+          write_polarized_header(fname, "|");
+          if #keep gt 0 then
+            fprintf fname, "%o\n", Join([lines[2 + i] : i in keep], "\n");
+          end if;
+        end if;
+        done_orders join:= {rows[i][2] : i in keep};
       else
         write_polarized_header(fname, "|");
       end if;
@@ -407,9 +424,10 @@ intrinsic EnumerateOmuTxt(boundO::RngIntElt : verbose := true, write := false,
       continue;
     end if;
     rows := polarized_rows(o, "|", verbose);
-    if write then
+    if write and #rows gt 0 then
+      // One write per order.
       target := IsMaximal(o[2]) select files[1] else files[2];
-      for row in rows do fprintf target, "%o\n", row; end for;
+      fprintf target, "%o\n", Join(rows, "\n");
     end if;
   end for;
   return "";
