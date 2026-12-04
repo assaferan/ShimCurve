@@ -273,9 +273,11 @@ function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4,
     end if;
     s`deg_mu := Integers()!Norm(mu) div Discriminant(O);
     s`mu_label := Sprintf("%o.%o", s`order_label, s`deg_mu);
-    // Degree 1 forces gerbiness 1 on a maximal order (-mu^2 = D is squarefree
-    // and > 3); for other orders this is not asserted.
-    if IsMaximal(O) and s`deg_mu eq 1 then assert s`gerbiness eq 1; end if;
+    // gerbiness = #(S^x/+-1), S = O meet Q(mu), exceeds 1 only for Q(i) or
+    // Q(sqrt-3). On an Eichler order (non-Eichler ones raised above) of level
+    // N with D > 1, degree 1 means mu^2 = -DN, gcd(D,N) = 1 and D a product of
+    // >= 2 distinct primes, so DN is neither a square nor 3 times a square.
+    if s`discB gt 1 and s`deg_mu eq 1 then assert s`gerbiness eq 1; end if;
     s`coarse_label := Sprintf("%o.%o.%o", s`level, s`index, s`genus);
     s`fine_label := s`coarse_label;
     s`is_coarse := true;
