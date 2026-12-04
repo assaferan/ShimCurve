@@ -28,6 +28,27 @@ for c in cases do
                Sprintf("K has twice the size of ker(f) (%o,%o)", D, del));
 end for;
 
+// Q(mu) = Q(sqrt-3) but zeta_6 is not in O, so the gerbiness is 1: rows 33.11,
+// 51.17, 69.23, 87.29 of the maximal polarized-order file, as <a, b, gens of O,
+// mu> in the basis 1, i, j, k of (a,b). No Q(i) analogue exists: there mu/c
+// normalizes O and has norm 1, so it lies in O.
+cases := [<33, -1, [[1,0,0,0], [1/2,1/2,0,0], [0,0,1/2,1/2], [0,0,0,1]], [0,0,66,-11]>,
+          <51, 5, [[1,0,0,0], [1/2,0,1/10,2/5], [0,0,0,1], [0,1/2,0,1/2]], [0,0,102/5,-17/5]>,
+          <69, -1, [[1,0,0,0], [1/2,1/2,0,0], [0,0,1/2,1/2], [0,0,0,1]], [0,0,207/2,-23/2]>,
+          <87, 2, [[1,0,0,0], [1/2,0,1/4,3/4], [1/2,0,1/4,-1/4], [0,1/2,1/4,1/4]], [0,0,-261/2,-29/2]>];
+for c in cases do
+  a, b, gens, muc := Explode(c);
+  B := QuaternionAlgebra(Rationals(), a, b);
+  O := QuaternionOrder([B!g : g in gens]);
+  mu := B!muc;
+  name := Sprintf("%o.%o", Discriminant(O), Integers()!Norm(mu) div Discriminant(O));
+  sq, r := SquarefreeFactorization(Integers()!Norm(mu));
+  TestAssert(IsMaximal(O) and mu in O and sq eq 3 and not (1 + mu/r)/2 in O,
+             Sprintf("Q(mu) = Q(sqrt-3) and zeta_6 is not in O for %o", name));
+  TestAssertEq(AutGerbiness(O, mu), 1, Sprintf("AutGerbiness for %o", name));
+  TestAssertEq(BruteAutGerbiness(O, mu), 1, Sprintf("Brute force for %o", name));
+end for;
+
 // Degree 1 over Eichler orders of small level. HasPolarizedElementOfDegree is
 // randomized there and can be slow for some seeds, so fix one.
 SetSeed(1);
