@@ -6,6 +6,13 @@ function Primitive(x)
     return x * (d / GCD(n));
 end function;
 
+function NormalizesOrder(O, x)
+    // x O x^-1 has the discriminant of O, so containment is equality
+    B := QuaternionAlgebra(O);
+    x := B!x;
+    return forall{b : b in Basis(O) | x*(B!b)*x^-1 in O};
+end function;
+
 intrinsic Aut(O::AlgQuatOrd,mu::AlgQuatElt) -> Map
   {return Autmu(O), as a map from D_n or C_n to BxmodQx (which is not a group in Magma)}
 
@@ -33,6 +40,13 @@ intrinsic Aut(O::AlgQuatOrd,mu::AlgQuatElt) -> Map
       zeta_n := ((mu/c)+1)/2;
     end if;
     a:=B!zeta_n+1;
+    // 1+zeta_n need not normalize O (1+zeta_4 has norm 2, prime to an odd disc(O)).
+    // The only subgroups of <1+zeta_n> containing mu are <mu> and everything.
+    if not NormalizesOrder(O, a) then
+      cyclo:=false;
+      cyc_order:=2;
+      a:=B!mu;
+    end if;
   else
     cyc_order:=2;
     a:=B!mu;
@@ -63,6 +77,8 @@ intrinsic Aut(O::AlgQuatOrd,mu::AlgQuatElt) -> Map
   end if;
 
   image := [e[2] : e in elts];
+  assert forall{e : e in image | NormalizesOrder(O, e`element) and
+                  e`element*mu*e`element^-1 in {mu, -mu}};
   assert MapIsHomomorphism(grp_map : injective:=true);
   return grp_map, image;
 end intrinsic;
