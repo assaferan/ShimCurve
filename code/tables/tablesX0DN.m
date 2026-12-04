@@ -160,9 +160,9 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
                 AutmuO:=Domain(Aut(O,mu));
                 size_AutmuO := #AutmuO;
             end if;
-            // A stored mu is in the basis of the stored order; use it only if it
-            // is a degree 1 polarization of this O. N = 1 is skipped above, so
-            // only the Eichler data applies.
+            // A stored mu is in Basis(QuaternionOrder(stored gens)), which Magma
+            // may re-base; use it only if it is a degree 1 polarization of this O.
+            // N = 1 is skipped above, so only the Eichler data applies.
             mu_str := IsDefined(eich_mu, eich_key) select eich_mu[eich_key] else "";
             if not have_mu and mu_str ne "" then
                 mu_c := eval ReplaceString(ReplaceString(mu_str, "{", "["), "}", "]");
