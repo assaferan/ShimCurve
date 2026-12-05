@@ -27,6 +27,10 @@ print "Running tests/regression_gerbiness.m";
 load "tests/regression_gerbiness.m";
 
 print "";
+print "Running tests/regression_polarized_writers.m";
+load "tests/regression_polarized_writers.m";
+
+print "";
 print "Running tests/data_roundtrip.m";
 load "tests/data_roundtrip.m";
 
