@@ -48,6 +48,17 @@ for c in [<6, 1>, <10, 1>, <14, 1>, <14, 3>] do
     TestAssert(forall{s : s in calc | IsIdentity(MonodromyRelation(
         [DecodePerm(EncodePerm(x), Degree(Parent(x))) : x in s`ram_data_elts], h))},
       Sprintf("order %o.%o: every ram_data_elts satisfies the relation of Gamma_mu", D, D*L));
+    // the rows, written and read back by GeneraFileToRecords, keep the fields
+    fn := Sprintf("tests/tmp-genera-%o-%o.m", D, D*L);
+    f := Open(fn, "w");
+    WriteHeaderToFile(f);
+    WriteSubgroupsDataToFile(f, calc, O);
+    delete f;
+    back := GeneraFileToRecords(fn : sort := false);
+    System("rm -f " cat fn);
+    TestAssertEq([<r`label, r`genus, r`base_genus, r`fuchsian_index, [r`nu2, r`nu3, r`nu4, r`nu6], r`torsion, [Eltseq(x) : x in r`ram_data_elts], #r`generators> : r in back],
+      [<r`label, r`genus, h, r`fuchsian_index, [r`nu2, r`nu3, r`nu4, r`nu6], r`torsion, [Eltseq(x) : x in r`ram_data_elts], #r`generators> : r in calc],
+      Sprintf("order %o.%o: the written rows read back with base_genus = h", D, D*L));
   end if;
 end for;
 

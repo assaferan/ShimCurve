@@ -226,6 +226,7 @@ GP_SHIM_RF := recformat< level : Integers(),
 			 fine_label,
 			 gerbiness,
 			 base_gerbiness,
+			 base_genus,
        aut_gerbiness,
 			 is_coarse,
 			 psl2label,
@@ -281,7 +282,10 @@ function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ords, h, ONxinGL4,
     s`generators:= N eq level select [<AutFull(g[1]),g[2]> : g in Henhgens] else 
 		   [<AutFull(g[1]),[Integers()!x mod level : x in Eltseq(g[2])]> : g in Henhgens];
     s`generators:= [g : g in Set(s`generators)];
+    // ram_data_elts = [alpha_1, beta_1, ..., alpha_h, beta_h, sigma_1, ...,
+    // sigma_r]: its first 2*base_genus entries are hyperbolic
     s`ram_data_elts:=sigma;
+    s`base_genus := h;
     s`discO := Discriminant(O);
     s`discB := Discriminant(Algebra(O));
     if IsMaximal(O) then 
@@ -474,6 +478,7 @@ GPS_SHIMURA_FIELDS := [
 <"aut_gerbiness","integer">,
 <"autmuO_norms","integer[]">,
 <"bad_primes","integer[]">,
+<"base_genus","integer">,
 <"base_gerbiness","integer">,
 <"cm_discriminants","integer[]">,
 <"coarse_class","text">,
@@ -571,10 +576,15 @@ intrinsic WriteSubgroupsDataToFile(file::IO, subs::SeqEnum[Rec], O::AlgQuatOrd)
       bad_primes := PrimeDivisors(s`discO * s`level);
       
       if (s`genus in [0,1]) then
-          // These q-bounds only hold when the bottom curve is genus 0
-          q_gon_bounds := [1, 2*s`index];
+          // genus 0: a conic. Genus 1 over a genus 0 base Gamma_mu\H (a conic):
+          // degree at most index over it. Over a genus 1 base (then X_H -> base
+          // is unramified) we know no bound, and leave the bounds empty.
           if s`genus eq 0 then
-        q_gon_bounds := [1,2];
+              q_gon_bounds := [1,2];
+          elif s`base_genus eq 0 then
+              q_gon_bounds := [1, 2*s`index];
+          else
+              q_gon_bounds := [];
           end if;
           qbar_gon_bounds := [1,2];
       else
@@ -589,6 +599,7 @@ intrinsic WriteSubgroupsDataToFile(file::IO, subs::SeqEnum[Rec], O::AlgQuatOrd)
       s_fields_assoc["aut_gerbiness"] := s`aut_gerbiness;
       s_fields_assoc["autmuO_norms"] := writeSeqEnum(s`autmuO_norms);
       s_fields_assoc["bad_primes"] := writeSeqEnum(bad_primes);
+      s_fields_assoc["base_genus"] := s`base_genus;
       s_fields_assoc["base_gerbiness"] := s`base_gerbiness;
       s_fields_assoc["cm_discriminants"] := "\\N";
       s_fields_assoc["coarse_class"] := s`coarse_class;
@@ -641,7 +652,7 @@ intrinsic WriteSubgroupsDataToFile(file::IO, subs::SeqEnum[Rec], O::AlgQuatOrd)
       s_fields_assoc["power"] := "\\N";
       s_fields_assoc["psl2label"] := s`psl2label;
       s_fields_assoc["q_gonality"] := "\\N";
-      s_fields_assoc["q_gonality_bounds"] := writeSeqEnum(q_gon_bounds);
+      s_fields_assoc["q_gonality_bounds"] := #q_gon_bounds eq 0 select "\\N" else writeSeqEnum(q_gon_bounds);
       s_fields_assoc["qbar_gonality"] := "\\N";
       s_fields_assoc["qbar_gonality_bounds"] := writeSeqEnum(qbar_gon_bounds);
       s_fields_assoc["ram_data_elts"] := writeSeqEnum(perms_readable);
@@ -656,7 +667,7 @@ intrinsic WriteSubgroupsDataToFile(file::IO, subs::SeqEnum[Rec], O::AlgQuatOrd)
 
       s_fields := [* s_fields_assoc[fld[1]] : fld in GPS_SHIMURA_FIELDS *];
       
-      assert #s_fields eq 69;
+      assert #s_fields eq 70;
       fprintf file, strJoin("?", [Sprintf("%o", f) : f in s_fields]) cat "\n";
     end for;
     return;
