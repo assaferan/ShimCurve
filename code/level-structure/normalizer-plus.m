@@ -201,6 +201,10 @@ function dirichlet_polygon(S, p0, act, CC)
   end for;
   error if exists{l : l in L | Type(l) eq RngIntElt},
     "the Dirichlet polygon of Gamma is not bounded by the ball S";
+  // a vertex on or outside the unit circle is not a point of H (missing
+  // pairings, or too little precision); toH would return garbage for it
+  error if exists{v : v in V | Abs(v) ge 1},
+    "the Dirichlet polygon of Gamma has a vertex outside the Klein disc";
   toH := function(k)
     w := k/(1 + Sqrt(1 - Abs(k)^2));
     return (p0 - w*ComplexConjugate(p0))/(1 - w);
@@ -287,6 +291,8 @@ procedure fold(~E, ~T, ord)
     for i in [1..n] do
       j := i mod n + 1;
       if n gt 2 and E[i][1] eq E[j][1] and ord[E[j][3]] eq 1 and cnt[E[j][3]] eq 1 then
+        // the pairing fixes a vertex with trivial stabilizer, so it is scalar
+        error if not IsScalar(T[E[i][1]]), "fold: a pairing around a regular vertex is not scalar";
         Remove(~T, E[i][1]);
         E := [E[t] : t in [1..n] | t ne i and t ne j];
         folded := true;
@@ -469,6 +475,9 @@ function standard_generators(O, S, gens, p, sR, act, phi, coshdist, CC, ords, h)
     Append(~word, <k, -E[i][2]>);
     i := [t : t in positions(E, k) | t ne i][1] mod n + 1;
   until i eq i0;
+  // every remaining pairing occurs in the relation, so it is accounted for
+  error if not {w[1] : w in word} eq Keys(T),
+    "the relation of the normal form polygon misses a side pairing";
   rw := Reverse(word);
   L := #rw;
   cones := {e[1] : e in E | ord[e[3]] gt 1};
