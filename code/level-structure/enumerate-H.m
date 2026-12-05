@@ -16,6 +16,15 @@ function getDeterminantImage(H, O, Ahom)
     return sub<GL(1, Integers(N)) | [[[Norm(x)]] : x in ONparts]>;
 end function;
 
+// G1: the kernel of the reduced-norm determinant G -> (Z/N)^x, (a, x) -> nrd(x),
+// the analogue of SL2 (decision D4). A homomorphism, since Aut(O,mu) acts on
+// O/N by conjugation, which preserves nrd.
+function getDeterminantKernel(G, O, Ahom)
+    U := GL(1, BaseRing(G));
+    dets := [U![[Norm(GL4ToPair(G.i, O, Ahom)[2])]] : i in [1..Ngens(G)]];
+    return Kernel(hom<G -> U | dets>);
+end function;
+
 function getKernelOfReduction(OmodN, p, G)
     N := Modulus(OmodN);
     assert IsDivisibleBy(N, p);
@@ -79,9 +88,10 @@ intrinsic EnumerateGerbiestSurjectiveH(OmodN::AlgQuatOrdRes, AutFull::Map, G::Gr
   ker_reds := getAllReductionKernels(OmodN, G meet ONx);
   
   ker_reds_O1 := AssociativeArray(Keys(ker_reds));
+  G1 := getDeterminantKernel(G, O, Ahom);
   
   for p in Keys(ker_reds) do
-      ker_reds_O1[p] := ker_reds[p] meet O1_subs[#O1_subs]`subgroup;
+      ker_reds_O1[p] := ker_reds[p] meet G1;
   end for;
   
   prime_kernels_in_H := [[] : H in surj_gerby_H];
@@ -382,7 +392,9 @@ intrinsic GenerateDataForGerbiestSurjectiveH(O::AlgQuatOrd,mu::AlgQuatElt,N::Rng
    
    updateLabels(~ret_subs, G);
 
-   G1 := O1_subs[#O1_subs]`subgroup;
+   // G1 is the whole det-trivial subgroup of G (D4), not one of O1_subs, so
+   // psl2label does not depend on the order in which Subgroups lists them.
+   G1 := getDeterminantKernel(G, O, Ahom);
    // Only coarse intersections H meet G1 occur in psl2label matching; build one record per
    // G-conjugacy class of such intersections (instead of every det-trivial subgroup of G).
    meet_subgroups := [ H`subgroup meet G1 : H in subs ];

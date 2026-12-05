@@ -36,3 +36,17 @@ for c in [<6, 1>, <10, 1>, <14, 1>, <14, 3>] do
     end for;
   end if;
 end for;
+
+// psl2label is read off G1, the kernel of the determinant on G (decision D4).
+// Before D4, G1 was the last det-trivial subgroup Subgroups listed, and at
+// D = 6, degree 1, N = 3 psl2label changed with the seed.
+outs := [];
+for s in [1, 2] do
+  // a fresh O each time, as in a new session: the seed changes its basis
+  SetSeed(s);
+  O := MaximalOrder(QuaternionAlgebra(6));
+  _, mu := HasPolarizedElementOfDegree(O, 1);
+  calc := GenerateDataForGerbiestSurjectiveH(O, mu, 3);
+  Append(~outs, Sort([<r`Glabel, r`genus, r`index, r`psl2label, r`scalar_label> : r in calc]));
+end for;
+TestAssertEq(outs[1], outs[2], "D=6 degree 1 N=3: psl2label and scalar_label do not depend on the seed");
