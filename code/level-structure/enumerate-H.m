@@ -334,11 +334,13 @@ end procedure;
 
 intrinsic GenerateDataForGerbiestSurjectiveH(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt) -> SeqEnum[Rec]
 {Returns a list of records, each representing a line to be added to the database gps_shimura_test.
- O must be a maximal order or an Eichler order of squarefree level: the
- mu_label discB.discO.deg.k is the class of (O, +-mu) in PolarizedOrderClasses.}
+ O must be a maximal order or an Eichler order of squarefree level in an
+ indefinite division algebra: the mu_label discB.discO.deg.k is the class of
+ (O, +-mu) in PolarizedOrderClasses.}
 
-   require IsMaximal(O) or (IsEichler(O) and IsSquarefree(Discriminant(O))):
-     "O must be a maximal order or an Eichler order of squarefree level (mu_label is undefined otherwise)";
+   B := QuaternionAlgebra(O);
+   require Discriminant(B) gt 1 and not IsDefinite(B) and IsEichler(O) and IsSquarefree(Discriminant(O)):
+     "O must be a maximal order or an Eichler order of squarefree level in an indefinite division algebra (mu_label is undefined otherwise)";
    level := N;
    if N le 2 then
        N := 3*N;

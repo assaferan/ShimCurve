@@ -234,7 +234,11 @@ function polarized_header(sep)
 end function;
 
 procedure write_polarized_header(fname, sep)
-  f := Open(fname, "w");
+  try
+    f := Open(fname, "w");
+  catch e
+    error "Cannot write " cat fname cat "; does its directory exist?";
+  end try;
   for l in polarized_header(sep) cat [""] do Puts(f, l); end for;
   delete f;
 end procedure;
@@ -388,15 +392,18 @@ intrinsic EnumerateOmuTxt(boundO::RngIntElt : verbose := true, write := false,
         have_file := false;
       end try;
       if have_file then
+        // error, not require: a failed require names the last intrinsic
+        // called (Open), not EnumerateOmuTxt.
+        bad_header := "EnumerateOmuTxt: existing " cat fname cat " has a different header; move it aside";
         line := Gets(f);
-        require not IsEof(line) and line eq polarized_header("|")[1]:
-          "Existing " cat fname cat " has a different header; move it aside";
+        if IsEof(line) or line ne polarized_header("|")[1] then error bad_header; end if;
         lines := [];
         line := Gets(f);
         while not IsEof(line) do Append(~lines, line); line := Gets(f); end while;
         delete f;
-        require #lines ge 2 and lines[1] eq polarized_header("|")[2] and lines[2] eq "":
-          "Existing " cat fname cat " has a different header; move it aside";
+        if #lines lt 2 or lines[1] ne polarized_header("|")[2] or lines[2] ne "" then
+          error bad_header;
+        end if;
         // Rows are written order by order, so only the order of the last
         // complete row (and a last line cut short) can be incomplete.
         rows := [Split(l, "|") : l in lines[3..#lines]];

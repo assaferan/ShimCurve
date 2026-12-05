@@ -17,18 +17,40 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
         file_exists := false;
     end try;
     if file_exists then
+        // Each row is written with its newline in one call: a last line
+        // without one was cut short. Drop it, so that its row is recomputed.
+        content := Read(filename);
+        if #content gt 0 and content[#content] ne "\n" then
+            cut := Split(content, "\n");
+            cut := cut[#cut];
+            if verbose then printf "Dropping the incomplete last line of %o\n", filename; end if;
+            content := Substring(content, 1, #content - #cut);
+            f := Open(filename, "w"); delete f;
+            fprintf filename, "%o", content;
+        end if;
+        // An empty file (or only a cut header) is started afresh.
+        file_exists := #content gt 0;
+    end if;
+    if file_exists then
+        ncols := #Split(header, "|");
         f := Open(filename, "r");
         line := Gets(f);
-        // A file with other columns (e.g. without base_gerbiness) cannot be resumed.
-        require IsEof(line) or line cat "\n" eq header :
-            "Existing " cat filename cat " has a different header; move it aside";
+        // A file with other columns (e.g. without base_gerbiness) cannot be
+        // resumed. error, not require: require names the last intrinsic called.
+        if IsEof(line) or line cat "\n" ne header then
+            error "X0DNdata: existing " cat filename cat " has a different header; move it aside";
+        end if;
         while not IsEof(line) do
             parts := Split(line, "|");
-            if #parts ge mu_label_col and #parts[1] gt 0 and parts[1][1] ge "0" and parts[1][1] le "9" then
+            // Only a row with all its columns is done (Split drops empty fields).
+            if #[c : c in Eltseq(line) | c eq "|"] eq ncols - 1 and #parts ge mu_label_col
+               and #parts[1] gt 0 and parts[1][1] ge "0" and parts[1][1] le "9" then
                 // Older files have mu_labels order_label.deg ("6.5.1"), which
                 // are not the class labels discB.discO.1.k: do not mix them.
-                require #Split(parts[mu_label_col], ".") eq 4:
-                    "Existing " cat filename cat " has mu_labels of the old format (" cat parts[mu_label_col] cat "); move it aside";
+                if #Split(parts[mu_label_col], ".") ne 4 then
+                    error "X0DNdata: existing " cat filename cat " has mu_labels of the old format ("
+                          cat parts[mu_label_col] cat "); move it aside";
+                end if;
                 Include(~done_keys, parts[mu_label_col]);
             end if;
             line := Gets(f);
@@ -102,8 +124,9 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
                 O := QuaternionOrder(gens_rat);
                 if verbose then printf "found basis of O\n"; end if;
             else
-                O := QuaternionOrder(D, N);
-                gens_rat := [QuaternionAlgebra(O)!b : b in Basis(O)];
+                // Without the stored basis the mu of the polarized tables cannot
+                // be read, and a fresh order need not have the stored labels.
+                error Sprintf("X0DNdata: order %o is not in ./data/quaternion-orders/quaternion-orders.txt", ord_label);
             end if;
             // One curve per degree 1 class of polarized orders (O, +-mu): <mu_label,
             // #Aut_(+-mu)(O), mu>, from the polarized tables (mu in the stored basis).
