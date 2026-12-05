@@ -429,7 +429,8 @@ intrinsic GenerateDataForGerbiestSurjectiveH(O::AlgQuatOrd,mu::AlgQuatElt,N::Rng
        assert exists(H_O1){H_O1 : H_O1 in ret_O1_subs | IsConjugate(G, H1, H_O1`subgroup)};
        ret_subs[idx]`psl2label := H_O1`label;
        scalar_index := Index(H`subgroup, H1);
-       // At the moment we are not sure how to label the scalar subgroup, leaving 1 in the end
+       // At the moment we are not sure how to label the scalar subgroup, leaving 1 in the end.
+       // Levels 1 and 2 are computed mod N = 3*level, so they give 1.2.1 and 2.2.1.
        ret_subs[idx]`scalar_label := Sprintf("%o.%o.1", level, scalar_index);
    end for;
    
