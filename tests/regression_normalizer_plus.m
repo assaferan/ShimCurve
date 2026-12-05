@@ -69,7 +69,7 @@ nu := EnhancedEllipticPoints([S3!(1,2), S3!(1,2,3)] : Orders := [4, 3]);
 TestAssertEq([nu[2], nu[3], nu[4], nu[6]], [1, 0, 1, 0], "EnhancedEllipticPoints reads the base orders");
 
 // Gamma_mu's elliptic counts and genus against Ogg, for every W' that occurs
-cases := [<D, 1> : D in [6, 10, 14, 15, 22, 26, 35, 38]] cat [<6, 5>, <10, 3>, <15, 2>];
+cases := [<D, 1> : D in [6, 10, 14, 15, 22, 26, 35, 38]] cat [<6, 5>, <10, 3>, <15, 2>, <14, 3>];
 for c in cases do
   D, N := Explode(c);
   SetSeed(1);
