@@ -62,7 +62,13 @@ Time: 330.940
 Time: 1955.990
 6 6
 
-This code generates the tables in ```data/genera-tables```, which in turn form the table ```gps_shimura_test```. 
+This code generates the tables in ```data/genera-tables```, which in turn form the table ```gps_shimura_test```. The labels of the subgroups (and with them generators, Glabel, psl2label, ram_data_elts, fuchsian_index, nu2, autmuO_norms, is_split and scalar_label) depend on Magma's random state, so the shipped files were written with the seed fixed, one Magma session per file, from the root of the repository:
+```
+for deg in 1 2 6; do for N in 1 2 3 4 6; do
+  magma -S 1 deg:=$deg N:=$N data/genera-tables/generate.m < /dev/null
+done; done
+```
+(Magma V2.30-1; two such runs gave byte-identical files.)
 
 We also ran
 ```
