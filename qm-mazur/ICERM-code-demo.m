@@ -1,7 +1,7 @@
 /*
 Reading a row of the genera tables (GeneraTableToRecords, run from the root of
 the repository). The H built below from Hgens is not a row of the current
-table: no row of genera-D6-deg1-N4.m has a subgroup conjugate to it in G.
+table: no row of genera-D6-deg1-k1-N4.m has a subgroup conjugate to it in G.
 
 s:=GeneraTableToRecords(6,1,4 : torsioninvariants:=[2], genus:=0, fuchsindex:=6)[1];
 s`label; s`generators; s`ram_data_elts; s`is_split; s`autmuO_norms;

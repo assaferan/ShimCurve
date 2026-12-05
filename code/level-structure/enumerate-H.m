@@ -679,7 +679,10 @@ intrinsic WriteHeaderAndSubgroupsDataToFile(subs::SeqEnum[Rec], O::AlgQuatOrd)
     assert #subs gt 0;
     // order_label is discB for a maximal order and discB.discO for an Eichler
     // one: discO alone does not tell 6.30, 10.30 and 15.30 apart
-    filename:=Sprintf("data/genera-tables/genera-D%o-deg%o-N%o.m",subs[1]`order_label,subs[1]`deg_mu,subs[1]`level);
+    // k is the class of (O, +-mu) in PolarizedOrderClasses, the last
+    // component of mu_label discB.discO.deg.k
+    k:=Split(subs[1]`mu_label, ".")[4];
+    filename:=Sprintf("data/genera-tables/genera-D%o-deg%o-k%o-N%o.m",subs[1]`order_label,subs[1]`deg_mu,k,subs[1]`level);
     file := Open(filename, "w");
     WriteHeaderToFile(file);
     WriteSubgroupsDataToFile(file, subs, O);

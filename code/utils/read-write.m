@@ -147,18 +147,21 @@ intrinsic GeneraFileToRecords(filename::MonStgElt : genus:=-1, fuchsindex:=-1, e
   return records;
 end intrinsic;
 
-intrinsic GeneraTableToRecords(D::RngIntElt,del::RngIntElt,N::RngIntElt : genus:=-1, fuchsindex:=-1, endogroup:="any", torsioninvariants:=[-1], AutmuOnorms:={0}, sort:=true) -> SeqEnum
-{The rows of data/genera-tables/genera-D<D>-deg<del>-N<N>.m, for the maximal
- order of discriminant D, as records: see GeneraFileToRecords for the filters.
+intrinsic GeneraTableToRecords(D::RngIntElt,del::RngIntElt,N::RngIntElt : k:=1, genus:=-1, fuchsindex:=-1, endogroup:="any", torsioninvariants:=[-1], AutmuOnorms:={0}, sort:=true) -> SeqEnum
+{The rows of data/genera-tables/genera-D<D>-deg<del>-k<k>-N<N>.m, for the
+ maximal order of discriminant D and its k-th class of polarizations of
+ degree del, as records: see GeneraFileToRecords for the filters.
  Run from the root of the repository.}
-  return GeneraTableToRecords(IntegerToString(D), del, N : genus:=genus, fuchsindex:=fuchsindex, endogroup:=endogroup, torsioninvariants:=torsioninvariants, AutmuOnorms:=AutmuOnorms, sort:=sort);
+  return GeneraTableToRecords(IntegerToString(D), del, N : k:=k, genus:=genus, fuchsindex:=fuchsindex, endogroup:=endogroup, torsioninvariants:=torsioninvariants, AutmuOnorms:=AutmuOnorms, sort:=sort);
 end intrinsic;
 
-intrinsic GeneraTableToRecords(label::MonStgElt,del::RngIntElt,N::RngIntElt : genus:=-1, fuchsindex:=-1, endogroup:="any", torsioninvariants:=[-1], AutmuOnorms:={0}, sort:=true) -> SeqEnum
-{The rows of data/genera-tables/genera-D<label>-deg<del>-N<N>.m, label the
- order label (6, or 6.30 for an Eichler order), as records: see
- GeneraFileToRecords for the filters. Run from the root of the repository.}
-  filename:=Sprintf("data/genera-tables/genera-D%o-deg%o-N%o.m",label,del,N);
+intrinsic GeneraTableToRecords(label::MonStgElt,del::RngIntElt,N::RngIntElt : k:=1, genus:=-1, fuchsindex:=-1, endogroup:="any", torsioninvariants:=[-1], AutmuOnorms:={0}, sort:=true) -> SeqEnum
+{The rows of data/genera-tables/genera-D<label>-deg<del>-k<k>-N<N>.m, label
+ the order label (6, or 6.30 for an Eichler order) and k the class of the
+ polarized order in PolarizedOrderClasses (the last component of mu_label),
+ as records: see GeneraFileToRecords for the filters. Only k = 1 is
+ tabulated. Run from the root of the repository.}
+  filename:=Sprintf("data/genera-tables/genera-D%o-deg%o-k%o-N%o.m",label,del,k,N);
   return GeneraFileToRecords(filename : genus:=genus, fuchsindex:=fuchsindex, endogroup:=endogroup, torsioninvariants:=torsioninvariants, AutmuOnorms:=AutmuOnorms, sort:=sort);
 end intrinsic;
 

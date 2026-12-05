@@ -1,16 +1,22 @@
-// Writes data/genera-tables/genera-D<order>-deg<deg>-N<N>.m, <order> the
-// order label: discB for a maximal order (6), discB.discO for an Eichler
-// order (6.30), with its basis from quaternion-orders.txt. Run from the root
-// of the repository, one Magma session per file, with the seed fixed:
-//   magma -S 1 D:=6.30 deg:=1 N:=4 data/genera-tables/generate.m < /dev/null
-// D defaults to 6. The labels of the subgroups depend on the random state,
-// so a session without -S 1, or one running several files, gives other,
-// equally valid rows (even with SetSeed(1) before each file).
+// Writes data/genera-tables/genera-D<order>-deg<deg>-k<k>-N<N>.m, <order>
+// the order label: discB for a maximal order (6), discB.discO for an Eichler
+// order (6.30), with its basis from quaternion-orders.txt, and k the class of
+// (O, +-mu) in PolarizedOrderClasses. Run from the root of the repository,
+// one Magma session per file, with the seed fixed:
+//   magma -S 1 D:=6.30 deg:=1 k:=1 N:=4 data/genera-tables/generate.m < /dev/null
+// D defaults to 6 and k to 1; only k = 1 is supported. The labels of the
+// subgroups depend on the random state, so a session without -S 1, or one
+// running several files, gives other, equally valid rows (even with
+// SetSeed(1) before each file).
 AttachSpec("spec");
 if not assigned D then D := "6"; end if;
 lab := [StringToInteger(x) : x in Split(D, ".")];
 deg := StringToInteger(deg);
 N := StringToInteger(N);
+if not assigned k then k := "1"; end if;
+if StringToInteger(k) ne 1 then
+  error "generate.m: only the class k = 1 of PolarizedOrderClasses is supported yet, not k = " cat k;
+end if;
 // O has the basis stored for D in quaternion-orders.txt, in whose
 // coordinates the generators column is written
 row := [];
@@ -38,6 +44,8 @@ tr, mu := HasPolarizedElementOfDegree(O, deg);
 assert tr;
 t := Cputime();
 subs := GenerateDataForGerbiestSurjectiveH(O, mu, N);
+// the file name takes k from mu_label: check it is the class asked for
+assert Split(subs[1]`mu_label, ".")[4] eq k;
 WriteHeaderAndSubgroupsDataToFile(subs, O);
-printf "GENERATED %o deg %o N %o: %o rows, %o s\n", D, deg, N, #subs, Cputime(t);
+printf "GENERATED %o deg %o k %o N %o: %o rows, %o s\n", D, deg, k, N, #subs, Cputime(t);
 quit;

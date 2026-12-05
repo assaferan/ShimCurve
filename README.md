@@ -16,23 +16,23 @@ AttachSpec("ShimCurve/spec");
 
 # Data for LMFDB
 
-The tables in ```data/genera-tables``` form the table ```gps_shimura_test``` (```data/genera-tables/make-table.m``` describes the columns ```base_genus``` and ```ram_data_elts```). There is one file ```genera-D<order>-deg<deg>-N<N>.m``` per order, degree $\deg \mu$ and level $N \in \{1, 2, 3, 4, 6\}$, where ```<order>``` is the order label: discB for a maximal order (```genera-D6-deg1-N3.m```) and discB.discO for an Eichler order (```genera-D6.30-deg1-N3.m```). The shipped files cover, at every degree with a polarized element:
+The tables in ```data/genera-tables``` form the table ```gps_shimura_test``` (```data/genera-tables/make-table.m``` describes the columns ```base_genus``` and ```ram_data_elts```). There is one file ```genera-D<order>-deg<deg>-k<k>-N<N>.m``` per order, degree $\deg \mu$, class $k$ and level $N \in \{1, 2, 3, 4, 6\}$, where ```<order>``` is the order label: discB for a maximal order (```genera-D6-deg1-k1-N3.m```) and discB.discO for an Eichler order (```genera-D6.30-deg1-k1-N3.m```), and $k$ is the class of $(O, \pm\mu)$ in ```PolarizedOrderClasses```, the last component of ```mu_label```. The shipped files cover, at every degree with a polarized element:
 - every maximal order with $D < 100$: 400 files, 74304 rows (2198 of them for $D = 6$);
 - the Eichler orders 6.30, 6.42, 10.30, 14.42, 15.30, 21.42 and 22.66: 140 files, 22373 rows.
 
-Each file is for the $\mu$ that ```HasPolarizedElementOfDegree``` returns, so for one class of polarized orders (its ```mu_label```); where a degree has several classes, the others are not tabulated yet.
+Each file is for the $\mu$ that ```HasPolarizedElementOfDegree``` returns, which is in class $k = 1$ for every shipped file; where a degree has several classes, the others ($k \ge 2$) are not tabulated yet.
 
 The labels of the subgroups (and with them generators, Glabel, psl2label, ram_data_elts, fuchsian_index, nu2, autmuO_norms, is_split and scalar_label) depend on Magma's random state, so the files were written with the seed fixed, one Magma session per file, from the root of the repository:
 ```
-magma -S 1 D:=<order> deg:=<deg> N:=<N> data/genera-tables/generate.m < /dev/null
+magma -S 1 D:=<order> deg:=<deg> k:=1 N:=<N> data/genera-tables/generate.m < /dev/null
 ```
 for instance
 ```
 for deg in 1 2 6; do for N in 1 2 3 4 6; do
-  magma -S 1 D:=6 deg:=$deg N:=$N data/genera-tables/generate.m < /dev/null
+  magma -S 1 D:=6 deg:=$deg k:=1 N:=$N data/genera-tables/generate.m < /dev/null
 done; done
 ```
-for $D = 6$. A session that writes several files gives other, equally valid rows, even with ```SetSeed(1)``` before each. With Magma V2.30-1, two runs gave byte-identical $D = 6$ files. The whole set took 7.8 CPU hours (2.1 hours on four processes); the longest file is ```genera-D94-deg94-N6.m```, at 756 s, and the $D = 6$ files take 647 s in all.
+for $D = 6$. A session that writes several files gives other, equally valid rows, even with ```SetSeed(1)``` before each. With Magma V2.30-1, two runs gave byte-identical $D = 6$ files. The whole set took 7.8 CPU hours (2.1 hours on four processes); the longest file is ```genera-D94-deg94-k1-N6.m```, at 756 s, and the $D = 6$ files take 647 s in all.
 
 We also ran
 ```
@@ -225,7 +225,7 @@ EnhancedGenus(mon);
 
 ## Data
 
-The list of $H$ for each triple $(O,\pm \mu, N)$ is stored in ```data/genera-tables```, one file per order, degree and level, ```genera-D<order>-deg<deg>-N<N>.m```. The first row of a file names the columns of ```gps_shimura_test```, the second gives their types, and each further row, its fields separated by ```?```, is one $H$. ```data/genera-tables/make-table.m``` describes ```base_genus``` and ```ram_data_elts```: ```ram_data_elts``` is the monodromy $[\alpha_1, \beta_1, \dots, \alpha_h, \beta_h, \sigma_1, \dots, \sigma_r]$ of $X_H \to \Gamma_\mu\backslash\mathcal{H}$ at the standard generators of $\Gamma_\mu$, with $h$ = ```base_genus``` and $\prod [\alpha_i, \beta_i] \prod \sigma_j = 1$, each permutation written as its rank in the Lehmer code.
+The list of $H$ for each triple $(O,\pm \mu, N)$ is stored in ```data/genera-tables```, one file per order, degree, class and level, ```genera-D<order>-deg<deg>-k<k>-N<N>.m```. The first row of a file names the columns of ```gps_shimura_test```, the second gives their types, and each further row, its fields separated by ```?```, is one $H$. ```data/genera-tables/make-table.m``` describes ```base_genus``` and ```ram_data_elts```: ```ram_data_elts``` is the monodromy $[\alpha_1, \beta_1, \dots, \alpha_h, \beta_h, \sigma_1, \dots, \sigma_r]$ of $X_H \to \Gamma_\mu\backslash\mathcal{H}$ at the standard generators of $\Gamma_\mu$, with $h$ = ```base_genus``` and $\prod [\alpha_i, \beta_i] \prod \sigma_j = 1$, each permutation written as its rank in the Lehmer code.
 
 To load a table, from the root of the repository:
 ```
