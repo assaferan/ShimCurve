@@ -64,6 +64,14 @@ for deg in [1, 2, 6] do
   end for;
 end for;
 
+// EnhancedGenus(H, G, O, mu) takes mu in B or in O
+_, mu := HasPolarizedElementOfDegree(O, 1);
+calc := GenerateDataForGerbiestSurjectiveH(O, mu, 3);
+G := EnhancedImageGL4(Aut(O, mu), O, 3);
+H := calc[1]`subgroup;
+TestAssertEq([EnhancedGenus(H, G, O, mu), EnhancedGenus(H, G, O, O!mu)], [calc[1]`genus, calc[1]`genus],
+  "EnhancedGenus(H, G, O, mu) for mu in B and in O");
+
 // psl2label is read off G1, the kernel of the determinant on G (decision D4).
 // Before D4, G1 was the last det-trivial subgroup Subgroups listed, and at
 // D = 6, degree 1, N = 3 psl2label changed with the seed.

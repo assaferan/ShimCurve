@@ -39,12 +39,18 @@ intrinsic EnhancedEllipticPoints(sigma::SeqEnum : Orders := []) -> Assoc
   return ells;
 end intrinsic;
 
-intrinsic EnhancedGenus(H::GrpMat, G::GrpMat,O::AlgQuatOrd,mu::AlgQuatOrdElt) -> Any 
+intrinsic EnhancedGenus(H::GrpMat, G::GrpMat,O::AlgQuatOrd,mu::AlgQuatElt) -> Any 
   {compute the genus}
 
   sigma:=EnhancedRamificationData(H,G,O,mu);
   _, _, _, h := NormalizerPlusData(O, mu);
   return EnhancedGenus(sigma : BaseGenus := h);
+end intrinsic;
+
+intrinsic EnhancedGenus(H::GrpMat, G::GrpMat,O::AlgQuatOrd,mu::AlgQuatOrdElt) -> Any 
+  {compute the genus}
+
+  return EnhancedGenus(H, G, O, Algebra(O)!mu);
 end intrinsic;
 
 /*
