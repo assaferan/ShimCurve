@@ -261,31 +261,50 @@ EnhancedGenus(mon);
 
 ## Data
 
-The list of $H$ for each triple $(O,\pm \mu, N)$ is currently stored as a string in data/genera-tables with the following columns:
-```
-Genus ? (Fuchsian) Index ? #H ? Torsion ? Gal(L|Q) ? AutmuO norms ? Split semidirect ? Generators ? Ramification Data
-```
+The list of $H$ for each triple $(O,\pm \mu, N)$ is stored in ```data/genera-tables```, one file per order, degree and level, ```genera-D<order>-deg<deg>-N<N>.m```. The first row of a file names the columns of ```gps_shimura_test```, the second gives their types, and each further row, its fields separated by ```?```, is one $H$. ```data/genera-tables/make-table.m``` describes ```base_genus``` and ```ram_data_elts```: ```ram_data_elts``` is the monodromy $[\alpha_1, \beta_1, \dots, \alpha_h, \beta_h, \sigma_1, \dots, \sigma_r]$ of $X_H \to \Gamma_\mu\backslash\mathcal{H}$ at the standard generators of $\Gamma_\mu$, with $h$ = ```base_genus``` and $\prod [\alpha_i, \beta_i] \prod \sigma_j = 1$, each permutation written as its rank in the Lehmer code.
 
-To load the data type:
+To load a table, from the root of the repository:
 ```
 list := GeneraTableToRecords(6,1,3);
-list[50];
-rec<recformat<n: IntegerRing(), genus, fuchsindex, torsioninvariants, endogroup, AutmuOnorms, Hsplit, generators, ramification_data> | 
-genus := 1,
-fuchsindex := 12,
-torsioninvariants := [],
-endogroup :=  C1 ,
-AutmuOnorms := { 1 },
-Hsplit := true,
-generators :=  [ < 1, [ 2, 0, 0, 0 ] >, < 1, [ 2, 0, 2, 2 ] >, < 1, [ 0, 0, 1, 2 ] > ] ,
-ramification_data := [
-(1, 2)(3, 4)(5, 6)(7, 9)(8, 10)(11, 12),
-(1, 3)(2, 5)(4, 7, 11, 10)(6, 9, 12, 8),
-(1, 4, 8, 11, 9, 5)(2, 6, 10, 12, 7, 3)
-]>
+list[22];
+rec<recformat<label, Glabel, order_label, mu_label, coarse_label, psl2label, 
+scalar_label, galEnd, discB, discO, deg_mu, level, genus, base_genus, index, 
+fuchsian_index, nu2, nu3, nu4, nu6, torsion, autmuO_norms, is_split, generators,
+ram_data_elts, raw> | 
+    label := 6.6.1.1.3.18.1.b.1,
+    Glabel := 16.8,
+    order_label := 6,
+    mu_label := 6.6.1.1,
+    coarse_label := 3.18.1.b.1,
+    psl2label := 6.6.1.1.3.18.2.a.1,
+    scalar_label := 3.2.1,
+    galEnd := 4.2,
+    discB := 6,
+    discO := 6,
+    deg_mu := 1,
+    level := 3,
+    genus := 1,
+    base_genus := 0,
+    index := 18,
+    fuchsian_index := 18,
+    nu2 := 3,
+    nu3 := 0,
+    nu4 := 0,
+    nu6 := 0,
+    torsion := [],
+    autmuO_norms := [ 3, 1, 1, 1 ],
+    is_split := true,
+    generators := [
+        <[ 1, 0, 0, 0 ], [ 1, 1, 1, 0 ]>,
+        <[ 1, 0, -1, -1 ], [ 1, 0, 0, 0 ]>,
+        <[ 1, 0, 0, 0 ], [ 1, 2, 2, 0 ]>,
+        <[ 1, 0, 0, 0 ], [ 2, 0, 0, 0 ]>
+    ],
+    ram_data_elts := [
+        (1, 2)(3, 4)(5, 9)(6, 11)(7, 12)(8, 15)(10, 14)(13, 16)(17, 18),
+        (1, 3)(2, 5, 10, 11)(4, 7, 14, 15)(6, 12, 18, 16)(8, 9, 17, 13),
+        (1, 4, 8, 16, 17, 5)(2, 6, 13, 18, 7, 3)(9, 15, 10)(11, 14, 12)
+    ],
+    raw := Associative Array with index universe String structure>
 ```
-
-
-
-
-
+The integer, boolean and integer[] columns are parsed, and ```raw``` holds every column as its string. A generator is a pair $\langle w, x \rangle$, $w \in \mathrm{Aut}_{\pm\mu}(O)$ and $x \in (O/N)^\times$, both in the basis of $O$ (the one stored in ```quaternion-orders.txt```). An Eichler order is named by its label: ```GeneraTableToRecords("6.30",1,3)```. The optional parameters filter the rows: ```genus```, ```fuchsindex``` (```fuchsian_index```), ```endogroup``` (```galEnd```, the label of $\mathrm{Aut}_{\pm\mu}(O)$, such as ```"4.2"```), ```torsioninvariants``` (```torsion```) and ```AutmuOnorms``` (the set of ```autmuO_norms```). Files in the older 9-column format are still read, by ```LineToRecord```.
