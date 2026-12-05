@@ -85,3 +85,11 @@ for s in [1, 2] do
   Append(~outs, Sort([<r`Glabel, r`genus, r`index, r`psl2label, r`scalar_label> : r in calc]));
 end for;
 TestAssertEq(outs[1], outs[2], "D=6 degree 1 N=3: psl2label and scalar_label do not depend on the seed");
+
+// the stored tables read back: GeneraTableToRecords parses the current format
+recs := GeneraTableToRecords(6, 1, 3 : sort := false);
+TestAssertEq(#recs, 36, "GeneraTableToRecords reads the 36 rows of genera-D6-deg1-N3.m");
+TestAssert(forall{r : r in recs | EnhancedGenus(r`ram_data_elts) eq r`genus},
+  "genera-D6-deg1-N3.m: the genus of each row agrees with its ram_data_elts");
+TestAssertEq(#GeneraTableToRecords(6, 1, 3 : genus := 0), #[r : r in recs | r`genus eq 0],
+  "GeneraTableToRecords filters by genus");
