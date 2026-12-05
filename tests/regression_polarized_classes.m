@@ -163,6 +163,55 @@ for c in [<35,1,1>, <87,1,1>, <26,1,1>] do
   TestAssert(ok, Sprintf("Representatives of %o.%o.%o are least in their class", D, D*N, deg));
 end for;
 
+// The same, by brute force over every pure x in O of majorant at most the
+// representative's (ShortVectors on O^0 with the majorant as Gram matrix),
+// on Eichler orders built from their stored bases, so that the band
+// boundaries of the search are the same in every run. A band started one
+// majorant unit late changes 10.30.15; one ended a unit early, 33.66.2.
+function PCLeastByBruteForce(O, r)
+  B := QuaternionAlgebra(O);
+  a, b, _, toS := StandardForm(B);
+  bO := [B!x : x in Basis(O)];
+  K := KernelMatrix(Matrix(Integers(), 4, 1, [Integers()!Trace(y) : y in bO]));
+  bas := [&+[K[i][j]*bO[j] : j in [1..4]] : i in [1..3]];
+  w := [0, Abs(a), Abs(b), Abs(a*b)];
+  cs := [Eltseq(toS(x)) : x in bas];
+  G := Matrix(Rationals(), 3, 3, [&+[w[k]*cs[i][k]*cs[j][k] : k in [1..4]] : i, j in [1..3]]);
+  d := Denominator(G);
+  mr, cr := PCMajorant(B, r`nu);
+  for sv in ShortVectors(LatticeWithGram(ChangeRing(d*G, Integers())), Floor(d*mr)) do
+    x := &+[Eltseq(sv[1])[i]*bas[i] : i in [1..3]];
+    if Norm(x) ne Norm(r`nu) then continue; end if;
+    mx, cx := PCMajorant(B, x);
+    if (mx lt mr or (mx eq mr and cx lt cr)) and PCConjugate(O, r`nu, x) then
+      return false;
+    end if;
+  end for;
+  return true;
+end function;
+// The stored order of label lab in quaternion-orders.txt.
+function PCStoredOrder(lab)
+  for l in Split(Read("data/quaternion-orders/quaternion-orders.txt"), "\n") do
+    f := Split(l, "|");
+    if f[1] ne lab then continue; end if;
+    B := QuaternionAlgebra(Rationals(), StringToInteger(f[2]), StringToInteger(f[3]));
+    nums := eval ReplaceString(ReplaceString(f[6], "{", "["), "}", "]");
+    dens := eval ReplaceString(ReplaceString(f[7], "{", "["), "}", "]");
+    return QuaternionOrder([&+[nums[k][c]*Basis(B)[c] : c in [1..4]]/dens[k] : k in [1..4]]);
+  end for;
+  error "no stored order " cat lab;
+end function;
+for c in [<"6.42", 1>, <"15.30", 2>, <"15.30", 1>, <"26.286", 1>, <"10.30", 1>, <"10.30", 15>,
+          <"33.66", 2>, <"35.105", 1>] do
+  O := PCStoredOrder(c[1]);
+  _, cls := PCTry(O, c[2]);
+  TestAssert(#cls gt 0 and forall{r : r in cls | PCLeastByBruteForce(O, r)},
+             Sprintf("Representatives of %o.%o are least in their class (brute force)", c[1], c[2]));
+end for;
+// 15.30.2 has classes of both disc S = -15 and -60.
+TestAssertEq({r`disc_S : r in PolarizedOrderClasses(PCStoredOrder("15.30"), 2)}, {-15, -60},
+             "15.30.2: classes of two disc S");
+
 // PolarizedOrderClass is constant on a class: conjugate each representative
 // by elements of N(O) (units and elements of norm dividing disc(O)).
 O := PCOrder(35, 1); B := QuaternionAlgebra(O);
