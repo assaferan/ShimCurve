@@ -84,7 +84,8 @@ intrinsic NormalizerToAutmuO(O::AlgQuatOrd,mu::AlgQuatOrdElt,a::AlgQuatOrdElt) -
     if IsSquare(Rationals()!Abs(Norm((w`element)^-1*a))) then
       tr,c:=IsSquare(Rationals()!Abs(Norm((w`element)^-1*a)));
       x:=(1/c)*((w`element)^-1)*a;
-      assert x in O;
+      // a square norm ratio does not put x in O when p^2 | N: try the next w
+      if not x in O then continue; end if;
       assert Norm(x) in {1,-1};
       ell:=Ocirc!<w,O!x>;
       if (not torsion) or Min([ i : i in [1..orda] | ell^i in ker]) eq orda then 

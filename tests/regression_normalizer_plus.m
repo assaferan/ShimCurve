@@ -94,6 +94,25 @@ for c in cases do
   TestAssert(#seenW gt 0, Sprintf("D=%o N=%o has a polarized element", D, N));
 end for;
 
+// W' when p^2 | N: on 14.126 = 14 * 9 in degree 1, Aut(O,mu) holds an element
+// of norm 9*14 that lies in w_14 Q^x O^x, not in w_126 Q^x O^x. Check W' against
+// the definition: w * w_d^-1 in Q^x O^x for some w in Aut(O,mu).
+SetSeed(1);
+O := Order(MaximalOrder(QuaternionAlgebra(14)), 9);
+_, mu := HasPolarizedElementOfDegree(O, 1);
+W := AutMuALSubgroup(O, mu);
+TestAssertEq(W, [1, 14], "14.126 degree 1: W' = [1, 14]");
+_, seq := Aut(O, mu);
+Wdef := {};
+for w in seq do
+  for d in ALNorms(O) do
+    y := w`element * AtkinLehnerElement(O, d)^-1;
+    ok, r := IsSquare(Abs(Norm(y)));
+    if ok and y/r in O then Include(~Wdef, d); end if;
+  end for;
+end for;
+TestAssertEq(W, Sort(SetToSequence(Wdef)), "14.126 degree 1: W' is the set of classes w_d Q^x O^x of Aut(O,mu)");
+
 // Majorant lattice of O, to search for conjugators below.
 function MajorantLattice(O)
   B := Algebra(O);
