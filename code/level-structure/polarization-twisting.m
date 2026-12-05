@@ -310,9 +310,9 @@ function pc_discs(m)
   return (m mod 4 eq 3) select [-m, -4*m] else [-4*m];
 end function;
 
-// The default SearchBound. The largest representative majorant in the
-// tables (D*N < 1000) is 5.9*(D*N)^3, at 791.791.1.14, so this is 10 times
-// past it; it only guards against a wrong count.
+// The default SearchBound, a real limit: the largest representative majorant
+// over disc(O)^3 grows with disc(O) (0.25 to 5.9 across 100-wide bands below
+// 1000, 5.9 at 791.791.1.14), so it may stop a correct search well past 1000.
 function pc_default_bound(DN)
   return 2^6*DN^3;
 end function;
@@ -361,9 +361,10 @@ function pc_classes_of_disc(O, deg, dS, bound, excess)
     hi := 2*m;
     pending := [];
     while total lt T do
-      // Termination is proved; this only guards against a wrong count.
+      // The search terminates with a correct count, but may need more than
+      // bound: then it errs rather than return fewer classes.
       if lo ge bound then
-        error Sprintf("PolarizedOrderClasses: the search reached majorant %o (SearchBound) having found %o of Eichler's count of %o O^x-classes of +-mu of degree %o with disc S = %o; the count or SearchBound is wrong",
+        error Sprintf("PolarizedOrderClasses: the search reached majorant %o (SearchBound) having found %o of Eichler's count of %o O^x-classes of +-mu of degree %o with disc S = %o; raise SearchBound",
                       bound, total, T, deg, dS);
       end if;
       hi := Min(hi, bound);
@@ -414,9 +415,10 @@ intrinsic PolarizedOrderClasses(O::AlgQuatOrd, deg::RngIntElt : SearchBound := 0
  disc_S the search stops when the classes found contain Eichler's count of
  optimal embeddings, which certifies that none is missing; it is an error if
  two classes have the same (disc_S, Q, g), or if the count is not met up to
- majorant SearchBound (0 means 2^6*disc(O)^3, a guard only, 10 times past
- the largest representative for disc(O) < 1000). CountExcess, for testing
- the guard only, is added to each count.}
+ majorant SearchBound (0 means 2^6*disc(O)^3, about 10 times past the
+ largest representative for disc(O) < 1000; it is a real limit, which may stop
+ a correct search for disc(O) well above 1000: raise it then). CountExcess,
+ for testing the bound only, is added to each count.}
   require deg ge 1: "deg must be positive";
   require pc_in_scope(O):
     "O must be a maximal or Eichler order of squarefree level in an indefinite division algebra";
@@ -467,7 +469,7 @@ intrinsic PolarizedOrderClass(O::AlgQuatOrd, mu::AlgQuatOrdElt) -> Rec
   return PolarizedOrderClass(O, QuaternionAlgebra(O)!mu);
 end intrinsic;
 
-intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt) -> BoolElt, AlgQuatElt
+intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt : SearchBound := 0) -> BoolElt, AlgQuatElt
   {return an element mu of O such that mu^2 + d*disc(O) = 0 if it exists.
   For a fixed presentation of B (the majorant comes from StandardForm(B)),
   the answer depends only on O as a lattice. The mu returned normalizes O.
@@ -475,11 +477,14 @@ intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt) -> BoolElt, Al
   division algebra, mu is the representative of class k = 1 of
   PolarizedOrderClasses(O, d): mu = d*nu with nu in O (every normalizing mu
   has this form), mu has the largest S = O meet Q(mu), and false means no
-  such mu exists; only the classes with that S are listed. On any other order candidates not normalizing O are
-  skipped and only the least-majorant nu of each candidate is tested (on a
-  non-Eichler order each search is also capped), so the S returned need not
-  be the largest, and false may mean only "not found".}
+  such mu exists; only the classes with that S are listed, and SearchBound
+  is passed to their search (an error asks to raise it). On any other order
+  candidates not normalizing O are skipped and only the least-majorant nu of
+  each candidate is tested (on a non-Eichler order each search is also
+  capped), so the S returned need not be the largest, and false may mean
+  only "not found".}
   assert IsSquarefree(d);
+  require SearchBound ge 0: "SearchBound must be nonnegative";
   disc := Discriminant(O);
   B := QuaternionAlgebra(O);
   n := d*disc;
@@ -491,7 +496,8 @@ intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt) -> BoolElt, Al
     // Class 1 has the least |disc S| that has a class: list only that one.
     if disc mod d ne 0 then return false, _; end if;
     for dS in pc_discs(disc div d) do
-      found := pc_classes_of_disc(O, d, dS, pc_default_bound(disc), 0);
+      bound := SearchBound eq 0 select pc_default_bound(disc) else SearchBound;
+      found := pc_classes_of_disc(O, d, dS, bound, 0);
       if #found gt 0 then return true, d*found[1][2]; end if;
     end for;
     return false, _;
