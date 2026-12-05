@@ -1,31 +1,31 @@
 
 
 
-intrinsic EnhancedGenus(sigma::SeqEnum) -> RngIntElt
-  {Compute genus from permutation triple
-   f:X -> Y. 2gX-2 = deg(f)*(2gY-2) + sum_x\inX (ex -1). 
-   ex is the ramification degree of x. An element of S_n acts on sheets of the cover. 
-  x is ramified if x is sent to another point under the action of an isotropy subgroup,
-  i.e. the cycle type corresponding to x has length >1. The length is the ramification degree.}
+intrinsic EnhancedGenus(sigma::SeqEnum : BaseGenus := 0) -> RngIntElt
+  {Genus g of the cover f: X -> Y of degree d with monodromy sigma, one permutation
+   of the sheets per elliptic point of Y = Gamma\H, Y of genus BaseGenus = h.
+   Riemann-Hurwitz: 2g - 2 = d(2h - 2) + sum_j (d - #cycles(sigma_j)).}
   d := Degree(Parent(sigma[1]));
-  // Riemann-Hurwitz formula
-  rhs := -2*d + &+[ &+[ e[2]*(e[1]-1) : e in CycleStructure(sig) ] : sig in sigma ];
+  rhs := d*(2*BaseGenus - 2) + &+[ &+[ e[2]*(e[1]-1) : e in CycleStructure(sig) ] : sig in sigma ];
   assert rhs mod 2 eq 0;
   g := Integers()!((rhs+2)/2);
   return g;
 end intrinsic;
 
-intrinsic EnhancedEllipticPoints(sigma::SeqEnum) -> Assoc
-{Only works for discriminant 6!}
+intrinsic EnhancedEllipticPoints(sigma::SeqEnum : Orders := []) -> Assoc
+{The numbers of elliptic points of orders 2, 3, 4, 6 on the cover with monodromy
+ sigma: sigma[i] is the monodromy at an elliptic point of order Orders[i] of the
+ base (the orders from NormalizerPlusData), and a cycle of length c above it is a
+ point of order Orders[i]/c.}
+  require #Orders eq #sigma : "Orders must give the order of each elliptic point of the base";
   ells := AssociativeArray([2,3,4,6]);
   for n in [2,3,4,6] do
       ells[n] := 0;
   end for;
-  // sigma is ordered as the cycles above 2, 4, 6
-  bottom := [2,4,6];
   for i->sig in sigma do
       for e in CycleStructure(sig) do
-	  n := bottom[i] div e[1];
+	  assert Orders[i] mod e[1] eq 0;
+	  n := Orders[i] div e[1];
 	  if (n gt 1) then
 	      assert IsDefined(ells, n);
 	      ells[n] +:= e[2];
@@ -39,7 +39,8 @@ intrinsic EnhancedGenus(H::GrpMat, G::GrpMat,O::AlgQuatOrd,mu::AlgQuatOrdElt) ->
   {compute the genus}
 
   sigma:=EnhancedRamificationData(H,G,O,mu);
-  return EnhancedGenus(sigma);
+  _, _, _, h := NormalizerPlusData(O, mu);
+  return EnhancedGenus(sigma : BaseGenus := h);
 end intrinsic;
 
 /*

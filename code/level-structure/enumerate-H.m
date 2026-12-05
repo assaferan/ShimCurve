@@ -169,13 +169,14 @@ intrinsic FuchsianIndex(G1plusmodKG::GrpPerm, H1plusquo::GrpPerm) -> RngIntElt
 end intrinsic;
 
 intrinsic RamificationData(G1plusmodKG::GrpPerm, H1plusquo::GrpPerm, Gmap::Map[GrpMat[RngIntRes], GrpPerm], ells::SeqEnum[GrpMatElt[RngIntRes]]) -> SeqEnum[GrpPermElt]
-{return the genus of the Shimura curve corresponding to H.}
+{return the monodromy of the elliptic elements ells on the cosets of H1plusquo.}
 
     T:=CosetTable(G1plusmodKG,H1plusquo);
     piH:=CosetTableToRepresentation(G1plusmodKG,T);
 
+    // ells are conjugacy class representatives, not a solution of the
+    // product relation of Gamma_mu, so the product of sigma need not be 1
     sigma := [ piH(Gmap(v)) : v in ells ];
-    assert &*(sigma) eq Id(Parent(sigma[1]));
 
     return sigma;
 end intrinsic;
@@ -220,7 +221,9 @@ GP_SHIM_RF := recformat< level : Integers(),
 // Minimal record shape for createRecord (needs subgroup + order only).
 SUBMEET_RF := recformat<subgroup : GrpMat, order : Integers()>;
 			  
-function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4, 
+// ells: the GL4 images of the elliptic elements of NormalizerPlusData(O, mu),
+// ords their orders, h the genus of the base Gamma_mu\H.
+function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ords, h, ONxinGL4, 
 		      Ahom, AutFull, O, N, OmodN, G, mu, level)
     s := rec< GP_SHIM_RF | >;
     Hgp:=H`subgroup;
@@ -231,7 +234,7 @@ function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4,
 
     fuchsian_index:=FuchsianIndex(G1plusmodKG, H1plusquo);
     sigma := RamificationData(G1plusmodKG, H1plusquo, Gmap, ells);
-    genus := EnhancedGenus(sigma);
+    genus := EnhancedGenus(sigma : BaseGenus := h);
 
     is_split := (order eq #(Hgp meet Image(Ahom)) * #(Hgp meet ONxinGL4));
     Henhgens := [GL4ToPair(Hgp.i, O, Ahom) : i in [1..Ngens(Hgp)]];
@@ -285,7 +288,7 @@ function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4,
     s`fine_label := s`coarse_label;
     s`is_coarse := true;
     
-    nu := EnhancedEllipticPoints(s`ram_data_elts);
+    nu := EnhancedEllipticPoints(s`ram_data_elts : Orders := ords);
     s`nu2 := nu[2];
     s`nu3 := nu[3];
     s`nu4 := nu[4];
@@ -370,10 +373,11 @@ intrinsic GenerateDataForGerbiestSurjectiveH(O::AlgQuatOrd,mu::AlgQuatElt,N::Rng
    vprintf ShimuraCurves, 1 : "#O1 filtered %o\n", #O1_subs;
 
    ells := EllipticElementsGL4(O, mu, N);
+   _, _, ords, h := NormalizerPlusData(O, mu);
 
    G1plusmodKG,Gmap:= quo< G1plus | KG >;
 
-   ret_subs := [createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4, 
+   ret_subs := [createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ords, h, ONxinGL4, 
 			     Ahom, AutFull, O, N, OmodN, G, mu, level) : H in subs];
    
    updateLabels(~ret_subs, G);
@@ -392,7 +396,7 @@ intrinsic GenerateDataForGerbiestSurjectiveH(O::AlgQuatOrd,mu::AlgQuatElt,N::Rng
    vprintf ShimuraCurves, 1 : "#O1 PSL2 reps (meet classes) %o (filtered O1_subs %o)\n",
 			      #O1_needed, #O1_subs;
 
-   ret_O1_subs := [createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4, 
+   ret_O1_subs := [createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ords, h, ONxinGL4, 
 				Ahom, AutFull, O, N, OmodN, G1, mu, level) : H in O1_needed];
    
    updateLabels(~ret_O1_subs, G);
@@ -705,6 +709,7 @@ intrinsic EnumerateH(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt : minimal:=false,
   ZmodN:=ResidueClassRing(N);
 
   elliptic_elements_enhanced:=EnhancedEllipticElements(O,mu);
+  _, _, _, hplus := NormalizerPlusData(O, mu);
   if profile then print "elliptic_elements_enhanced", Cputime() - t0; t0 := Cputime(); end if;
   //assert forall(u){ <u,v> : u,v in elliptic_elements_enhanced |
   //EnhancedElementInGL4modN(u,N)*EnhancedElementInGL4modN(v,N) eq EnhancedElementInGL4modN(u*v,N) };
@@ -747,8 +752,7 @@ intrinsic EnumerateH(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt : minimal:=false,
     piH:=CosetTableToRepresentation(G1plusmodKG,T);
     //piH := EnhancedCosetRepresentation(G,Hgp,Gammastar_plus);
     sigma := [ piH(Gmap(v)) : v in elliptic_eltsGL4 ];
-    assert &*(sigma) eq Id(Parent(sigma[1]));
-    genus:=EnhancedGenus(sigma);
+    genus:=EnhancedGenus(sigma : BaseGenus := hplus);
 
     is_split := (order eq #(Hgp meet Image(Ahom)) * #(Hgp meet ONxinGL4));
     Henhgens := [GL4ToPair(Hgp.i, O, Ahom) : i in [1..NumberOfGenerators(Hgp)]];

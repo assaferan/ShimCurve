@@ -154,8 +154,13 @@ intrinsic EnhancedElementRecord(elt::AlgQuatEnhElt) -> Any
 intrinsic EnhancedImageGL4(AutmuO::Map, OmodN::AlgQuatOrdRes) -> GrpMat
   {return the image of the enhanced semidirect product group G in GL4(Z/NZ). The second return value 
 
-intrinsic NormalizerPlusGenerators(O::AlgQuatOrd) -> SeqEnum 
-  {return generators of the positive norm elements which normalize O}
+intrinsic NormalizerPlusData(O::AlgQuatOrd, mu::AlgQuatElt) -> SeqEnum, SeqEnum, SeqEnum, RngIntElt
+  {For Gamma_mu = O^1 <w_d : d in W'> modulo Q^x, W' = AutMuALSubgroup(O, mu):
+  generators, one elliptic element per conjugacy class, their orders, and the
+  genus h of Gamma_mu\H}
+
+intrinsic NormalizerPlusGenerators(O::AlgQuatOrd, mu::AlgQuatElt) -> SeqEnum
+  {generators of Gamma_mu, the positive norm part of the image of Aut(O,mu) O^x}
 
 intrinsic SemidirectToNormalizerKernel(O::AlgQuatOrd,mu::AlgQuatOrdElt) -> SeqEnum 
   {return the kernel of the map form the enhanced semidirect product to N_B^x(O). 
@@ -167,12 +172,10 @@ intrinsic NormalizerPlusGeneratorsEnhanced(O::AlgQuatOrd,mu::AlgQuatOrdElt) -> T
 intrinsic EnhancedRamificationData(H::GrpMat, G::GrpMat,O::AlgQuatOrd,mu::AlgQuatElt) -> Any
   {return the image of the elliptic elements under the monodromy map}
 
-intrinsic EnhancedGenus(sigma::SeqEnum) -> RngIntElt
-  {Compute genus from permutation triple
-   f:X -> Y. 2gX-2 = deg(f)*(2gY-2) + sum_x\inX (ex -1). 
-   ex is the ramification degree of x. An element of S_n acts on sheets of the cover. 
-  x is ramified if x is sent to another point under the action of an isotropy subgroup,
-  i.e. the cycle type corresponding to x has length >1. The length is the ramification degree.}
+intrinsic EnhancedGenus(sigma::SeqEnum : BaseGenus := 0) -> RngIntElt
+  {Genus g of the cover f: X -> Y of degree d with monodromy sigma, one permutation
+   of the sheets per elliptic point of Y = Gamma\H, Y of genus BaseGenus = h.
+   Riemann-Hurwitz: 2g - 2 = d(2h - 2) + sum_j (d - #cycles(sigma_j)).}
 
 intrinsic EnumerateH(O::AlgQuatOrd,mu::AlgQuatOrdElt,N::RngIntElt : minimal:=false,PQMtorsion:=false,verbose:=true, lowgenus:=false, write:=false) -> Any
   {return all of the enhanced subgroups in a list with each one being a record}
