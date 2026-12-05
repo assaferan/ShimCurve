@@ -676,7 +676,9 @@ end intrinsic;
 intrinsic WriteHeaderAndSubgroupsDataToFile(subs::SeqEnum[Rec], O::AlgQuatOrd)
 {Write the list of subgroup records to a file, together with the header.}
     assert #subs gt 0;
-    filename:=Sprintf("data/genera-tables/genera-D%o-deg%o-N%o.m",subs[1]`discO,subs[1]`deg_mu,subs[1]`level);
+    // order_label is discB for a maximal order and discB.discO for an Eichler
+    // one: discO alone does not tell 6.30, 10.30 and 15.30 apart
+    filename:=Sprintf("data/genera-tables/genera-D%o-deg%o-N%o.m",subs[1]`order_label,subs[1]`deg_mu,subs[1]`level);
     file := Open(filename, "w");
     WriteHeaderToFile(file);
     WriteSubgroupsDataToFile(file, subs, O);
