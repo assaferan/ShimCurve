@@ -12,6 +12,10 @@ print "Running tests/regression_enumerateH_small.m";
 load "tests/regression_enumerateH_small.m";
 
 print "";
+print "Running tests/regression_normalizer_plus.m";
+load "tests/regression_normalizer_plus.m";
+
+print "";
 print "Running tests/regression_polarized_element.m";
 load "tests/regression_polarized_element.m";
 
