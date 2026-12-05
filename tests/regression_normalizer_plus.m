@@ -63,10 +63,23 @@ end function;
 
 // Riemann-Hurwitz and the orders of the base, on synthetic monodromy
 S3 := Sym(3);
-TestAssertEq(EnhancedGenus([S3!1] : BaseGenus := 1), 1, "EnhancedGenus: unramified cover of a genus 1 base");
+TestAssertEq(EnhancedGenus([S3!(1,2,3), S3!(1,2)] : BaseGenus := 1), 1, "EnhancedGenus: hyperbolic monodromy does not ramify over a genus 1 base");
 TestAssertEq(EnhancedGenus([S3!(1,2,3), S3!(1,2,3), S3!(1,2,3)]), 1, "EnhancedGenus: three total ramifications over P^1");
 nu := EnhancedEllipticPoints([S3!(1,2), S3!(1,2,3)] : Orders := [4, 3]);
 TestAssertEq([nu[2], nu[3], nu[4], nu[6]], [1, 0, 1, 0], "EnhancedEllipticPoints reads the base orders");
+nu := EnhancedEllipticPoints([S3!(1,2,3), S3!(1,2), S3!(1,2), S3!(1,2,3)] : Orders := [4, 3]);
+TestAssertEq([nu[2], nu[3], nu[4], nu[6]], [1, 0, 1, 0], "EnhancedEllipticPoints skips the hyperbolic monodromy");
+
+// [a_1,b_1] ... [a_h,b_h] e_1 ... e_r
+function StandardRelation(gens, h)
+  B := Universe(gens);
+  rel := B!1;
+  for t in [1..h] do
+    rel *:= gens[2*t-1]*gens[2*t]*gens[2*t-1]^-1*gens[2*t]^-1;
+  end for;
+  for x in gens[2*h+1..#gens] do rel *:= x; end for;
+  return rel;
+end function;
 
 // Gamma_mu's elliptic counts and genus against Ogg, for every W' that occurs
 cases := [<D, 1> : D in [6, 10, 14, 15, 22, 26, 35, 38]] cat [<6, 5>, <10, 3>, <15, 2>, <14, 3>];
@@ -90,6 +103,8 @@ for c in cases do
       Sprintf("D=%o N=%o W'=%o: each elliptic element has its stated order", D, N, W));
     TestAssert(forall{x : x in gens cat ells | x in O and Norm(x) gt 0},
       Sprintf("D=%o N=%o W'=%o: generators and elliptic elements lie in O, positive norm", D, N, W));
+    TestAssert(#gens eq 2*h + #ords and gens[2*h+1..#gens] eq ells and IsScalar(StandardRelation(gens, h)),
+      Sprintf("D=%o N=%o W'=%o: the generators satisfy the relation of Gamma_mu", D, N, W));
   end for;
   TestAssert(#seenW gt 0, Sprintf("D=%o N=%o has a polarized element", D, N));
 end for;
@@ -138,21 +153,7 @@ function MajorantLattice(O)
   return LatticeWithGram(ChangeRing(den*Maj, Integers())), bas;
 end function;
 
-// a in Gamma_mu (norm in W, normalizing O) with a x a^-1 in the centralizer of y
-function FindConjugator(O, W, x, y, bound)
-  B := Algebra(O);
-  L, bas := MajorantLattice(O);
-  for v in ShortVectors(L, bound) do
-    a := &+[v[1][i]*bas[i] : i in [1..4]];
-    if not (Norm(a) in W) then continue; end if;
-    if not forall{b : b in bas | a*b*a^-1 in O} then continue; end if;
-    t := a*x*a^-1;
-    if t*y eq y*t then return true, a; end if;
-  end for;
-  return false, _;
-end function;
-
-// D = 6: each old hard-coded elliptic element is conjugate in Gamma_mu to ours
+// D = 6: the old hard-coded elliptic elements
 SetSeed(1);
 O := MaximalOrder(QuaternionAlgebra(6));
 B := Algebra(O);
@@ -160,15 +161,21 @@ tr, mu := HasPolarizedElementOfDegree(O, 1);
 W := AutMuALSubgroup(O, mu);
 _, ells, ords := NormalizerPlusData(O, mu);
 TestAssertEq(ords, [2, 4, 6], "D=6: one elliptic class each of orders 2, 4, 6");
+TestAssert(IsScalar(&*ells), "D=6: e2 e4 e6 is scalar");
 B6<i6,j6> := QuaternionAlgebra<Rationals() | -1, 3>;
 _, map := IsIsomorphic(B6, B : Isomorphism := true);
 old := [B!map(a) : a in [3*i6 + i6*j6, 1 + i6, 3 + 3*i6 + j6 + i6*j6]];
-for k->x in old do
-  y := ells[k];
-  found, a := FindConjugator(O, W, x, y, 20000);
-  TestAssert(found and IsScalar(x^ords[k]) and not IsScalar(x^(ords[k] div 2)),
-    Sprintf("D=6: old e%o is conjugate in Gamma_mu to ours", ords[k]));
+// the triple of orders 2, 4, 6 with product one is rigid: ours is the old
+// one up to simultaneous conjugation in Gamma_mu
+TestAssert(IsScalar(&*old), "D=6: the old e2 e4 e6 is scalar");
+L, bas := MajorantLattice(O);
+found := false;
+for v in ShortVectors(L, 20000) do
+  a := &+[v[1][i]*bas[i] : i in [1..4]];
+  if not (Norm(a) in W and forall{x : x in bas | a*x*a^-1 in O}) then continue; end if;
+  if forall{k : k in [1..3] | IsScalar(a*ells[k]*a^-1*old[k]^-1)} then found := true; break; end if;
 end for;
+TestAssert(found, "D=6: (e2, e4, e6) is conjugate in Gamma_mu to the old triple");
 
 // The caller's random state is left alone
 states := [];

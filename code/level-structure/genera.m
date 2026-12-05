@@ -2,11 +2,13 @@
 
 
 intrinsic EnhancedGenus(sigma::SeqEnum : BaseGenus := 0) -> RngIntElt
-  {Genus g of the cover f: X -> Y of degree d with monodromy sigma, one permutation
-   of the sheets per elliptic point of Y = Gamma\H, Y of genus BaseGenus = h.
+  {Genus g of the cover f: X -> Y of degree d with monodromy sigma = [alpha_1,
+   beta_1, ..., alpha_h, beta_h, sigma_1, ..., sigma_r] at the standard generators
+   of Gamma, Y = Gamma\H of genus BaseGenus = h, sigma_j at the elliptic points.
    Riemann-Hurwitz: 2g - 2 = d(2h - 2) + sum_j (d - #cycles(sigma_j)).}
-  d := Degree(Parent(sigma[1]));
-  rhs := d*(2*BaseGenus - 2) + &+[ &+[ e[2]*(e[1]-1) : e in CycleStructure(sig) ] : sig in sigma ];
+  require #sigma ge 2*BaseGenus : "sigma must begin with the 2h hyperbolic generators";
+  d := Degree(Universe(sigma));
+  rhs := d*(2*BaseGenus - 2) + &+[Integers() | &+[ e[2]*(e[1]-1) : e in CycleStructure(sig) ] : sig in sigma[2*BaseGenus+1..#sigma] ];
   assert rhs mod 2 eq 0;
   g := Integers()!((rhs+2)/2);
   return g;
@@ -14,10 +16,12 @@ end intrinsic;
 
 intrinsic EnhancedEllipticPoints(sigma::SeqEnum : Orders := []) -> Assoc
 {The numbers of elliptic points of orders 2, 3, 4, 6 on the cover with monodromy
- sigma: sigma[i] is the monodromy at an elliptic point of order Orders[i] of the
- base (the orders from NormalizerPlusData), and a cycle of length c above it is a
- point of order Orders[i]/c.}
-  require #Orders eq #sigma : "Orders must give the order of each elliptic point of the base";
+ sigma: its last #Orders entries are the monodromy at the elliptic points of the
+ base, of orders Orders (from NormalizerPlusData), and a cycle of length c above
+ one of order m is a point of order m/c. The first 2h entries are hyperbolic.}
+  hyp := #sigma - #Orders;
+  require hyp ge 0 and IsEven(hyp) : "Orders must give the order of each elliptic point of the base";
+  sigma := sigma[hyp+1..#sigma];
   ells := AssociativeArray([2,3,4,6]);
   for n in [2,3,4,6] do
       ells[n] := 0;
@@ -87,7 +91,9 @@ end intrinsic;
 
 
 intrinsic EnhancedRamificationData(H::GrpMat, G::GrpMat,O::AlgQuatOrd,mu::AlgQuatElt) -> Any
-  {return the image of the elliptic elements under the monodromy map}
+  {return the image of the standard generators of Gamma_mu under the monodromy map:
+  [alpha_1, beta_1, ..., alpha_h, beta_h, sigma_1, ..., sigma_r], with
+  prod [alpha_i,beta_i] prod sigma_j = 1}
 
   N:=#BaseRing(H);
   assert -G!1 in G;
@@ -95,7 +101,7 @@ intrinsic EnhancedRamificationData(H::GrpMat, G::GrpMat,O::AlgQuatOrd,mu::AlgQua
   NBOplusgensGL4:=[ EnhancedElementInGL4modN(g,N) : g in NBOplusgens ]; 
   Gplus:=sub< G | NBOplusgensGL4 >;
  
-  elliptic_eltsGL4:= [ EnhancedElementInGL4modN(e,N) : e in EnhancedEllipticElements(O,mu) ]; 
+  elliptic_eltsGL4:= [ EnhancedElementInGL4modN(e,N) : e in EnhancedStandardGenerators(O,mu) ]; 
   K:=[ k : k in SemidirectToNormalizerKernel(O,mu) ];
   KG:=sub< Gplus | [ EnhancedElementInGL4modN(k,N) : k in K ] >;
 

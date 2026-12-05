@@ -137,9 +137,15 @@ intrinsic EnumerateGerbiestSurjectiveH(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt
 
 end intrinsic;
 
+intrinsic StandardGeneratorsGL4(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt) -> SeqEnum
+{The images in GL4(Z/NZ) of the lifts of the standard generators a_1, b_1, ...,
+ a_h, b_h, e_1, ..., e_r of Gamma_mu (EnhancedStandardGenerators).}
+    return [ EnhancedElementInGL4modN(e,N) : e in EnhancedStandardGenerators(O,mu) ];
+end intrinsic;
+
 intrinsic EllipticElementsGL4(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt) -> SeqEnum
 {return the elliptic elements of the associated Shimura curve as elements in GL4(Z/NZ).}
-    elliptic_elements_enhanced:=EnhancedEllipticElements(O,mu);
+    elliptic_elements_enhanced:=EnhancedStandardGenerators(O,mu);
     assert forall(u){ <u,v> : u,v in elliptic_elements_enhanced | 
 		      EnhancedElementInGL4modN(u,N)*EnhancedElementInGL4modN(v,N) eq EnhancedElementInGL4modN(u*v,N) };
     elliptic_eltsGL4:= [ EnhancedElementInGL4modN(e,N) : e in elliptic_elements_enhanced ];
@@ -179,13 +185,11 @@ intrinsic FuchsianIndex(G1plusmodKG::GrpPerm, H1plusquo::GrpPerm) -> RngIntElt
 end intrinsic;
 
 intrinsic RamificationData(G1plusmodKG::GrpPerm, H1plusquo::GrpPerm, Gmap::Map[GrpMat[RngIntRes], GrpPerm], ells::SeqEnum[GrpMatElt[RngIntRes]]) -> SeqEnum[GrpPermElt]
-{return the monodromy of the elliptic elements ells on the cosets of H1plusquo.}
+{return the monodromy of the elements ells on the cosets of H1plusquo.}
 
     T:=CosetTable(G1plusmodKG,H1plusquo);
     piH:=CosetTableToRepresentation(G1plusmodKG,T);
 
-    // ells are conjugacy class representatives, not a solution of the
-    // product relation of Gamma_mu, so the product of sigma need not be 1
     sigma := [ piH(Gmap(v)) : v in ells ];
 
     return sigma;
@@ -231,8 +235,8 @@ GP_SHIM_RF := recformat< level : Integers(),
 // Minimal record shape for createRecord (needs subgroup + order only).
 SUBMEET_RF := recformat<subgroup : GrpMat, order : Integers()>;
 			  
-// ells: the GL4 images of the elliptic elements of NormalizerPlusData(O, mu),
-// ords their orders, h the genus of the base Gamma_mu\H.
+// ells: the GL4 images of the standard generators a_1, b_1, ..., a_h, b_h,
+// e_1, ..., e_r of Gamma_mu, ords the orders of the e_j, h the genus of Gamma_mu\H.
 function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ords, h, ONxinGL4, 
 		      Ahom, AutFull, O, N, OmodN, G, mu, level)
     s := rec< GP_SHIM_RF | >;
@@ -244,6 +248,9 @@ function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ords, h, ONxinGL4,
 
     fuchsian_index:=FuchsianIndex(G1plusmodKG, H1plusquo);
     sigma := RamificationData(G1plusmodKG, H1plusquo, Gmap, ells);
+    // the monodromy tuple satisfies the relation of Gamma_mu
+    rel := &*[Universe(sigma) | sigma[2*t-1]*sigma[2*t]*sigma[2*t-1]^-1*sigma[2*t]^-1 : t in [1..h]];
+    assert IsIdentity(rel * &*[Universe(sigma) | x : x in sigma[2*h+1..#sigma]]);
     genus := EnhancedGenus(sigma : BaseGenus := h);
 
     is_split := (order eq #(Hgp meet Image(Ahom)) * #(Hgp meet ONxinGL4));
@@ -382,7 +389,7 @@ intrinsic GenerateDataForGerbiestSurjectiveH(O::AlgQuatOrd,mu::AlgQuatElt,N::Rng
    O1_subs := [O1_subs[i] : i in [1..#O1_subs] | O1_prime_kernels[i] eq prime_kernel];
    vprintf ShimuraCurves, 1 : "#O1 filtered %o\n", #O1_subs;
 
-   ells := EllipticElementsGL4(O, mu, N);
+   ells := StandardGeneratorsGL4(O, mu, N);
    _, _, ords, h := NormalizerPlusData(O, mu);
 
    G1plusmodKG,Gmap:= quo< G1plus | KG >;
@@ -720,7 +727,7 @@ intrinsic EnumerateH(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt : minimal:=false,
 
   ZmodN:=ResidueClassRing(N);
 
-  elliptic_elements_enhanced:=EnhancedEllipticElements(O,mu);
+  elliptic_elements_enhanced:=EnhancedStandardGenerators(O,mu);
   _, _, _, hplus := NormalizerPlusData(O, mu);
   if profile then print "elliptic_elements_enhanced", Cputime() - t0; t0 := Cputime(); end if;
   //assert forall(u){ <u,v> : u,v in elliptic_elements_enhanced |

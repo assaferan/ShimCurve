@@ -2,6 +2,16 @@ load "tests/test_helpers.m";
 
 print "== regression_enumerateH_small ==";
 
+// prod [alpha_i,beta_i] prod sigma_j for sigma = [alpha_1, beta_1, ..., sigma_r]
+function MonodromyRelation(sigma, h)
+  rel := Identity(Parent(sigma[1]));
+  for t in [1..h] do
+    rel *:= sigma[2*t-1]*sigma[2*t]*sigma[2*t-1]^-1*sigma[2*t]^-1;
+  end for;
+  for x in sigma[2*h+1..#sigma] do rel *:= x; end for;
+  return rel;
+end function;
+
 // Keep these cases reasonably small while still exercising the full pipeline:
 // D = 6; D = 10 and 14, whose elliptic data are not those of D = 6; and the
 // Eichler order of level 3 in D = 14, where Gamma_mu\H has genus 1.
@@ -34,7 +44,24 @@ for c in [<6, 1>, <10, 1>, <14, 1>, <14, 3>] do
         TestSkip(Sprintf("Record %o has no ram_data_elts field", i));
       end if;
     end for;
+    // ram_data_elts, as written and read back, satisfies the relation of Gamma_mu
+    TestAssert(forall{s : s in calc | IsIdentity(MonodromyRelation(
+        [DecodePerm(EncodePerm(x), Degree(Parent(x))) : x in s`ram_data_elts], h))},
+      Sprintf("order %o.%o: every ram_data_elts satisfies the relation of Gamma_mu", D, D*L));
   end if;
+end for;
+
+// D = 6 (h = 0, orders 2, 4, 6): every ram_data_elts has product one, as the
+// demo in qm-mazur needs to feed it to BelyiMap (N = 2 only in degree 1, for time)
+SetSeed(1);
+O := MaximalOrder(QuaternionAlgebra(6));
+for deg in [1, 2, 6] do
+  _, mu := HasPolarizedElementOfDegree(O, deg);
+  for N in (deg eq 1 select [1, 2, 3] else [1, 3]) do
+    calc := GenerateDataForGerbiestSurjectiveH(O, mu, N);
+    TestAssert(forall{s : s in calc | #s`ram_data_elts eq 3 and IsIdentity(&*[DecodePerm(EncodePerm(x), Degree(Parent(x))) : x in s`ram_data_elts])},
+      Sprintf("D=6 degree %o N=%o: every ram_data_elts (%o rows) has product one", deg, N, #calc));
+  end for;
 end for;
 
 // psl2label is read off G1, the kernel of the determinant on G (decision D4).

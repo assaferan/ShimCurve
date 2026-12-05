@@ -125,9 +125,409 @@ function elliptic_order(x)
   return [2, 3, 4, 6][i];
 end function;
 
-// Gamma = O^1 <w_d : d in W> modulo Q^x. Returns generators (in O), one
-// elliptic element (in O) per Gamma-conjugacy class of maximal finite cyclic
-// subgroups, their orders, and the genus h of Gamma\H.
+// ---- Standard generators of Gamma, from a fundamental polygon ----
+// Gamma has the presentation <a_i, b_i, e_j | e_j^m_j, prod [a_i,b_i] prod e_j>.
+// We take the Dirichlet polygon of Gamma, its side pairings, and cut and paste
+// it to the normal form polygon, keeping track of the pairing elements.
+
+// primitive integral coordinates, first nonzero positive: x up to Q^x
+function pcanon(x)
+  s := Eltseq(x);
+  den := LCM([Denominator(c) : c in s]);
+  t := [Integers()!(den*c) : c in s];
+  g := GCD(t);
+  t := [c div g : c in t];
+  i := Min([j : j in [1..4] | t[j] ne 0]);
+  return t[i] lt 0 select [-c : c in t] else t;
+end function;
+
+// the primitive element of O in Q^x x
+function primitive_in(O, x)
+  B := Algebra(O);
+  M := Matrix(Rationals(), [Eltseq(B!b) : b in ZBasis(O)]);
+  c := Eltseq(Solution(M, Vector(Rationals(), Eltseq(B!x))));
+  den := LCM([Denominator(a) : a in c]);
+  t := [Integers()!(den*a) : a in c];
+  g := GCD(t);
+  return &+[(t[i] div g)*(B!ZBasis(O)[i]) : i in [1..4]];
+end function;
+
+// The Dirichlet polygon of Gamma at p0, in the Klein model centred at p0,
+// where the bisector of p0 and g p0 is a chord. Returns the vertices (in H),
+// ccw, the element g of each edge (edge i runs from vertex i to i + 1), and
+// the largest Klein radius of a vertex.
+function dirichlet_polygon(S, p0, act, CC)
+  toD := func<z | (z - p0)/(z - ComplexConjugate(p0))>;
+  cand := [];
+  for g in S do
+    if IsScalar(g) then continue; end if;
+    q := toD(act(g, p0));
+    Append(~cand, <Abs(q), q, g>);
+  end for;
+  Sort(~cand, func<a, b | a[1] lt b[1] select -1 else (a[1] eq b[1] select 0 else 1)>);
+  eps := 10^-20;
+  V := [CC!2 + 2*CC.1, CC!-2 + 2*CC.1, CC!-2 - 2*CC.1, CC!2 - 2*CC.1];
+  L := [* 0, 0, 0, 0 *];
+  for c in cand do
+    // the half-plane Re(x conj(q)) <= |q|^2 holds the points nearer p0
+    q := c[2]; t := c[1]^2;
+    f := func<x | Re(x*ComplexConjugate(q)) - t>;
+    if forall{v : v in V | f(v) le eps} then continue; end if;
+    NV := []; NL := [* *];
+    n := #V;
+    for i in [1..n] do
+      a := V[i]; b := V[i mod n + 1];
+      fa := f(a); fb := f(b);
+      ina := fa le eps; inb := fb le eps;
+      if ina then Append(~NV, a); Append(~NL, L[i]); end if;
+      if ina and not inb then
+        x := a + (b - a)*(fa/(fa - fb));
+        if Abs(x - a) gt eps then Append(~NV, x); Append(~NL, c[3]);
+        else NL[#NL] := c[3]; end if;
+      elif (not ina) and inb then
+        Append(~NV, a + (b - a)*(fa/(fa - fb))); Append(~NL, L[i]);
+      end if;
+    end for;
+    // drop edges of length zero
+    i := 1;
+    while i le #NV and #NV gt 2 do
+      j := i mod #NV + 1;
+      if Abs(NV[j] - NV[i]) lt 10^-15 then
+        NL[i] := NL[j]; Remove(~NV, j); Remove(~NL, j);
+        if j lt i then i -:= 1; end if;
+      else i +:= 1; end if;
+    end while;
+    V := NV; L := NL;
+  end for;
+  error if exists{l : l in L | Type(l) eq RngIntElt},
+    "the Dirichlet polygon of Gamma is not bounded by the ball S";
+  toH := function(k)
+    w := k/(1 + Sqrt(1 - Abs(k)^2));
+    return (p0 - w*ComplexConjugate(p0))/(1 - w);
+  end function;
+  return [toH(v) : v in V], [l : l in L], Max([Abs(v) : v in V]);
+end function;
+
+// Each element g of Gamma is a word in the side pairings: reducing g p0 into
+// the polygon gives gam with gam g p0 = p0, so gam g is scalar (p0 generic).
+function pairings_generate(gens, labels, p0, act, coshdist)
+  sp := labels cat [g^-1 : g in labels];
+  for g in gens do
+    z := act(g, p0);
+    gam := Parent(g)!1;
+    repeat
+      best := coshdist(p0, z); bi := 0;
+      for i->s in sp do
+        c := coshdist(p0, act(s, z));
+        if c lt best - 10^-15 then best := c; bi := i; end if;
+      end for;
+      if bi ne 0 then z := act(sp[bi], z); gam := sp[bi]*gam; end if;
+    until bi eq 0;
+    if not IsScalar(gam*g) then return false; end if;
+  end for;
+  return true;
+end function;
+
+// A combinatorial polygon: a cyclic list of edges <k, s, c>, k the side pair,
+// s = +-1 the copy, c the class of the start vertex. T[k] maps copy -1 onto
+// copy +1. ord[c] is the order of the stabilizer of the class c.
+function positions(E, k)
+  return [i : i in [1..#E] | E[i][1] eq k];
+end function;
+
+function class_counts(E)
+  A := AssociativeArray();
+  for e in E do
+    A[e[3]] := IsDefined(A, e[3]) select A[e[3]] + 1 else 1;
+  end for;
+  return A;
+end function;
+
+// Cut along the diagonal from vertex j to vertex i (piece P1 = edges i..j-1)
+// and glue the other piece P2 onto P1 along the pair k: P2 moves by M, so the
+// elements of the pairs it carries change, and the diagonal becomes a pair.
+procedure cut_glue(~E, ~T, ~next, i, j, k)
+  n := #E;
+  idx1 := [((i - 1 + t) mod n) + 1 : t in [0..((j - i) mod n) - 1]];
+  idx2 := [((j - 1 + t) mod n) + 1 : t in [0..n - #idx1 - 1]];
+  assert #idx1 ge 1 and #idx2 ge 1;
+  m := next; next +:= 1;
+  P1 := [E[x] : x in idx1] cat [<m, 1, E[j][3]>];
+  P2 := [E[x] : x in idx2] cat [<m, -1, E[i][3]>];
+  T[m] := Parent(T[k])!1;
+  p1 := [t : t in [1..#P1] | P1[t][1] eq k];
+  p2 := [t : t in [1..#P2] | P2[t][1] eq k];
+  assert #p1 eq 1 and #p2 eq 1;
+  p1 := p1[1]; p2 := p2[1];
+  M := P1[p1][2] eq 1 select T[k] else T[k]^-1;
+  Mi := M^-1;
+  for kk in {e[1] : e in P2} do
+    if kk eq k then continue; end if;
+    plus := exists{e : e in P2 | e[1] eq kk and e[2] eq 1};
+    minus := exists{e : e in P2 | e[1] eq kk and e[2] eq -1};
+    if plus and minus then T[kk] := M*T[kk]*Mi;
+    elif plus then T[kk] := M*T[kk];
+    else T[kk] := T[kk]*Mi; end if;
+  end for;
+  E := P1[p1+1..#P1] cat P1[1..p1-1] cat P2[p2+1..#P2] cat P2[1..p2-1];
+  Remove(~T, k);
+end procedure;
+
+// x x^-1 around a vertex alone in its class: folded away if regular, else a cone
+function cone_at(E, i, ord, cnt)
+  j := i mod #E + 1;
+  return E[i][1] eq E[j][1] and ord[E[j][3]] gt 1 and cnt[E[j][3]] eq 1;
+end function;
+
+procedure fold(~E, ~T, ord)
+  repeat
+    folded := false;
+    n := #E;
+    cnt := class_counts(E);
+    for i in [1..n] do
+      j := i mod n + 1;
+      if n gt 2 and E[i][1] eq E[j][1] and ord[E[j][3]] eq 1 and cnt[E[j][3]] eq 1 then
+        Remove(~T, E[i][1]);
+        E := [E[t] : t in [1..n] | t ne i and t ne j];
+        folded := true;
+        break;
+      end if;
+    end for;
+  until not folded;
+end procedure;
+
+// Bring every vertex outside the cones into the class Q0 (Massey): for v_i of
+// a class P != Q0 whose next vertex is not P, cut off the triangle
+// (e_{i-1}, e_i) and glue it along e_{i-1}; P loses one vertex.
+procedure one_vertex_class(~E, ~T, ~next, ord, Q0)
+  for guard in [1..10000] do
+    fold(~E, ~T, ord);
+    cnt := class_counts(E);
+    Ps := [c : c in Keys(cnt) | c ne Q0 and cnt[c] ge 2];
+    if #Ps eq 0 then return; end if;
+    P := Min(Ps);
+    n := #E;
+    best := 0;
+    for i in [1..n] do
+      if E[i][3] ne P then continue; end if;
+      nx := E[i mod n + 1][3];
+      if nx eq P or (ord[nx] gt 1 and cnt[nx] eq 1) then continue; end if;
+      best := i;
+      if nx eq Q0 then break; end if;
+    end for;
+    assert best ne 0;
+    im := ((best - 2) mod n) + 1;
+    cut_glue(~E, ~T, ~next, im, (best mod n) + 1, E[im][1]);
+  end for;
+  error "one_vertex_class did not terminate";
+end procedure;
+
+// pairs already in a cone x x^-1 or a block x y x^-1 y^-1
+function finished_pairs(E, ord)
+  n := #E;
+  cnt := class_counts(E);
+  done := {E[i][1] : i in [1..n] | cone_at(E, i, ord, cnt)};
+  for i in [1..n] do
+    a := E[i][1]; b := E[i mod n + 1][1];
+    if a ne b and a eq E[(i+1) mod n + 1][1] and b eq E[(i+2) mod n + 1][1] and
+       not a in done and not b in done then
+      Include(~done, a); Include(~done, b);
+    end if;
+  end for;
+  return done;
+end function;
+
+// Massey's two moves: x A y B x' C y' D -> x d' x' C B d A D (glue along y),
+// then x e x' U e' V -> U f e f' e' V (glue along x).
+procedure commutator_blocks(~E, ~T, ~next, ord)
+  for guard in [1..1000] do
+    done := finished_pairs(E, ord);
+    todo := [e[1] : e in E | not e[1] in done];
+    if #todo eq 0 then return; end if;
+    x := todo[1];
+    px := positions(E, x);
+    E := E[px[1]..#E] cat E[1..px[1]-1];
+    q := positions(E, x)[2];
+    ys := [E[t][1] : t in [2..q-1] | positions(E, E[t][1])[2] gt q];
+    assert #ys gt 0;
+    cut_glue(~E, ~T, ~next, 2, q, ys[1]);
+    d := next - 1;
+    px := positions(E, x);
+    E := E[px[1]..#E] cat E[1..px[1]-1];
+    pd := positions(E, d);
+    assert positions(E, x)[2] eq 3 and pd[1] eq 2;
+    cut_glue(~E, ~T, ~next, 3, pd[2], x);
+  end for;
+  error "commutator_blocks did not terminate";
+end procedure;
+
+// Standard generators a_1, b_1, ..., a_h, b_h, e_1, ..., e_r of Gamma (in O),
+// with prod [a_i,b_i] prod e_j scalar and e_j of order ords[j] (sorted), from
+// the ball S of Gamma (radius sR around p) and generators gens of Gamma.
+function standard_generators(O, S, gens, p, sR, act, phi, coshdist, CC, ords, h)
+  B := Algebra(O);
+  // a generic centre, so that only scalars fix it
+  p0 := p + CC!(Im(p)*(0.0123 + 0.0071*CC.1));
+  verts, labels, kmax := dirichlet_polygon(S, p0, act, CC);
+  // a side pairing g has d(p0, g p0) <= 2 rho, so d(p, g p) <= 2 rho + 2 delta
+  rho := Log((1 + kmax)/(1 - kmax))/2;
+  c := coshdist(p, p0);
+  delta := Log(c + Sqrt(c^2 - 1));
+  error if not 2*rho + 2*delta lt sR, "the ball S is too small for the Dirichlet polygon";
+  error if not pairings_generate(gens, labels, p0, act, coshdist),
+    "the side pairings do not generate Gamma";
+  // edges; a side paired with itself (order 2) is split at its fixed point
+  edges := [];
+  n := #verts;
+  for i in [1..n] do
+    g := labels[i];
+    a := verts[i]; b := verts[i mod n + 1];
+    if IsScalar(g^2) then
+      M := phi(g);
+      disc := (M[2,2] - M[1,1])^2 + 4*M[1,2]*M[2,1];
+      z := (M[1,1] - M[2,2] + Sqrt(disc))/(2*M[2,1]);
+      if Im(z) lt 0 then z := (M[1,1] - M[2,2] - Sqrt(disc))/(2*M[2,1]); end if;
+      Append(~edges, <g, a, -1>); Append(~edges, <g, z, 1>);
+    else
+      Append(~edges, <g, a, 0>);
+    end if;
+  end for;
+  // the side of g has copy +1, the side of g^-1 copy -1, and T = g
+  pairid := AssociativeArray();
+  T := AssociativeArray();
+  E := [];
+  next := 1;
+  for e in edges do
+    g := e[1]; cg := pcanon(g); ci := pcanon(g^-1);
+    if e[3] ne 0 or not (IsDefined(pairid, cg) or IsDefined(pairid, ci)) then
+      if not IsDefined(pairid, cg) then pairid[cg] := next; T[next] := g; next +:= 1; end if;
+      Append(~E, <pairid[cg], e[3] eq 0 select 1 else e[3], 0>);
+    elif IsDefined(pairid, cg) then
+      Append(~E, <pairid[cg], 1, 0>);
+    else
+      Append(~E, <pairid[ci], -1, 0>);
+    end if;
+  end for;
+  assert forall{k : k in Keys(T) | #positions(E, k) eq 2};
+  // vertex classes: start(-1 copy) ~ end(+1 copy), end(-1 copy) ~ start(+1 copy)
+  n := #E;
+  par := [1..n];
+  root := function(par, x)
+    while par[x] ne x do x := par[x]; end while;
+    return x;
+  end function;
+  for k in Keys(T) do
+    pk := positions(E, k);
+    im := [t : t in pk | E[t][2] eq -1][1]; ip := [t : t in pk | E[t][2] eq 1][1];
+    for pr in [<im, ip mod n + 1>, <im mod n + 1, ip>] do
+      r1 := root(par, pr[1]); r2 := root(par, pr[2]);
+      if r1 ne r2 then par[r1] := r2; end if;
+    end for;
+  end for;
+  ell := [x : x in S | not IsScalar(x) and Trace(x)^2 lt 4*Norm(x)];
+  ord := AssociativeArray();
+  for i in [1..n] do
+    c := root(par, i);
+    E[i][3] := c;
+    if not IsDefined(ord, c) then
+      z := edges[i][2];
+      ord[c] := 1 + #[x : x in ell | Abs(act(x, z) - z) lt 10^-10];
+    end if;
+  end for;
+  // Euler: 2 - 2h = #classes - #pairs + 1; the cones are the elliptic classes
+  classes := Keys(ord);
+  error if not (2 - 2*h eq #classes - #Keys(T) + 1 and
+                Sort([ord[c] : c in classes | ord[c] gt 1]) eq ords),
+    "the Dirichlet polygon of Gamma does not have the signature of Gamma";
+  regs := [c : c in classes | ord[c] eq 1];
+  if #regs eq 0 then
+    // no regular vertex: split the pair k at an interior point
+    newc := Max(classes) + 1; ord[newc] := 1;
+    k := Min(Keys(T));
+    pk := positions(E, k);
+    im := [t : t in pk | E[t][2] eq -1][1]; ip := [t : t in pk | E[t][2] eq 1][1];
+    k2 := next; next +:= 1; T[k2] := T[k];
+    NE := [];
+    for t in [1..#E] do
+      if t eq im then Append(~NE, E[t]); Append(~NE, <k2, -1, newc>);
+      elif t eq ip then Append(~NE, <k2, 1, E[t][3]>); Append(~NE, <k, 1, newc>);
+      else Append(~NE, E[t]); end if;
+    end for;
+    E := NE;
+    regs := [newc];
+  end if;
+  Q0 := regs[1];
+  one_vertex_class(~E, ~T, ~next, ord, Q0);
+  commutator_blocks(~E, ~T, ~next, ord);
+  // the cycle of Q0: from v_i, T_k^-s (e_i = <k, s>) maps v_i to the end of
+  // the partner of e_i; the product of the cycle, right to left, is scalar
+  n := #E;
+  i0 := [i : i in [1..n] | E[i][3] eq Q0][1];
+  i := i0; word := [];
+  repeat
+    k := E[i][1];
+    Append(~word, <k, -E[i][2]>);
+    i := [t : t in positions(E, k) | t ne i][1] mod n + 1;
+  until i eq i0;
+  rw := Reverse(word);
+  L := #rw;
+  cones := {e[1] : e in E | ord[e[3]] gt 1};
+  // parse the relation into cones and commutators x y x^-1 y^-1
+  ok := false;
+  for r in [0..L-1] do
+    w := rw[r+1..L] cat rw[1..r];
+    bl := [* *]; t := 1; ok := true;
+    while t le L do
+      if w[t][1] in cones then
+        Append(~bl, <"e", T[w[t][1]]^w[t][2]>); t +:= 1;
+      elif t + 3 le L and w[t+2] eq <w[t][1], -w[t][2]> and w[t+3] eq <w[t+1][1], -w[t+1][2]> then
+        Append(~bl, <"c", T[w[t][1]]^w[t][2], T[w[t+1][1]]^w[t+1][2]>); t +:= 4;
+      else ok := false; break; end if;
+    end while;
+    if ok then break; end if;
+  end for;
+  assert ok;
+  // commutators first, using e [x,y] = [e x e^-1, e y e^-1] e
+  repeat
+    changed := false;
+    for t in [1..#bl-1] do
+      if bl[t][1] eq "e" and bl[t+1][1] eq "c" then
+        e := bl[t][2];
+        bl[t] := <"c", e*bl[t+1][2]*e^-1, e*bl[t+1][3]*e^-1>;
+        bl[t+1] := <"e", e>;
+        changed := true;
+      end if;
+    end for;
+  until not changed;
+  es := [b[2] : b in bl | b[1] eq "e"];
+  ab := [b : b in bl | b[1] eq "c"];
+  // sort the e_j by order: e_t e_t+1 = e_t+1 (e_t+1^-1 e_t e_t+1)
+  repeat
+    changed := false;
+    for t in [1..#es-1] do
+      if elliptic_order(es[t]) gt elliptic_order(es[t+1]) then
+        x := es[t]; y := es[t+1];
+        es[t] := y; es[t+1] := y^-1*x*y;
+        changed := true;
+      end if;
+    end for;
+  until not changed;
+  hyp := &cat[[B | b[2], b[3]] : b in ab];
+  std := [primitive_in(O, x) : x in hyp cat es];
+  // the relation holds exactly, and the orders are those of the classes
+  rel := B!1;
+  for t in [1..h] do
+    rel *:= std[2*t-1]*std[2*t]*std[2*t-1]^-1*std[2*t]^-1;
+  end for;
+  for x in std[2*h+1..#std] do rel *:= x; end for;
+  error if not (#ab eq h and IsScalar(rel) and [elliptic_order(x) : x in std[2*h+1..#std]] eq ords),
+    "the standard generators of Gamma fail their relation";
+  return std;
+end function;
+
+// Gamma = O^1 <w_d : d in W> modulo Q^x. Returns the standard generators
+// a_1, b_1, ..., a_h, b_h, e_1, ..., e_r of Gamma (in O), the e_j (one per
+// conjugacy class of maximal finite cyclic subgroups), their orders, and h.
 function gamma_data(O, W)
   B := Algebra(O);
   G := FuchsianGroup(O);
@@ -248,14 +648,16 @@ function gamma_data(O, W)
     sig := Signature(G);
     assert h eq sig[1] and Sort(ords) eq Sort(sig[2]);
   end if;
-  return gens, ells, ords, h;
+  std := standard_generators(O, S, gens, p, 2*R, act, phi, coshdist, CC, ords, h);
+  return std, std[2*h+1..#std], ords, h;
 end function;
 
 intrinsic GammaData(O::AlgQuatOrd, W::SeqEnum[RngIntElt]) -> SeqEnum, SeqEnum, SeqEnum, RngIntElt
 {For Gamma = O^1 <w_d : d in W> modulo Q^x, W a subgroup of ALNorms(O):
- generators (in O), one elliptic element of O per Gamma-conjugacy class of
- maximal finite cyclic subgroups, their orders (sorted), and the genus h of
- Gamma\H. Cached on O per W. Runs from a fixed random seed and restores the
+ standard generators [a_1, b_1, ..., a_h, b_h, e_1, ..., e_r] of Gamma (in O),
+ with [a_1,b_1] ... [a_h,b_h] e_1 ... e_r scalar; the e_j, one per
+ Gamma-conjugacy class of maximal finite cyclic subgroups; their orders
+ (sorted); and the genus h of Gamma\H. Cached on O per W. Runs from a fixed random seed and restores the
  caller's random state.}
   require IsEichler(O) : "O must be an Eichler order";
   require not IsDefinite(Algebra(O)) : "the quaternion algebra must be indefinite";

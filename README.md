@@ -156,11 +156,12 @@ intrinsic EnhancedImageGL4(AutmuO::Map, OmodN::AlgQuatOrdRes) -> GrpMat
 
 intrinsic NormalizerPlusData(O::AlgQuatOrd, mu::AlgQuatElt) -> SeqEnum, SeqEnum, SeqEnum, RngIntElt
   {For Gamma_mu = O^1 <w_d : d in W'> modulo Q^x, W' = AutMuALSubgroup(O, mu):
-  generators, one elliptic element per conjugacy class, their orders, and the
-  genus h of Gamma_mu\H}
+  standard generators a_1, b_1, ..., a_h, b_h, e_1, ..., e_r with
+  [a_1,b_1] ... [a_h,b_h] e_1 ... e_r scalar, the e_j (one per conjugacy class),
+  their orders, and the genus h of Gamma_mu\H}
 
 intrinsic NormalizerPlusGenerators(O::AlgQuatOrd, mu::AlgQuatElt) -> SeqEnum
-  {generators of Gamma_mu, the positive norm part of the image of Aut(O,mu) O^x}
+  {the standard generators of Gamma_mu, the positive norm part of the image of Aut(O,mu) O^x}
 
 intrinsic SemidirectToNormalizerKernel(O::AlgQuatOrd,mu::AlgQuatOrdElt) -> SeqEnum 
   {return the kernel of the map form the enhanced semidirect product to N_B^x(O). 
@@ -170,12 +171,14 @@ intrinsic NormalizerPlusGeneratorsEnhanced(O::AlgQuatOrd,mu::AlgQuatOrdElt) -> T
   {return generators of the positive norm elements which normalize O in the enhanced semidirect product}
 
 intrinsic EnhancedRamificationData(H::GrpMat, G::GrpMat,O::AlgQuatOrd,mu::AlgQuatElt) -> Any
-  {return the image of the elliptic elements under the monodromy map}
+  {return the image of the standard generators under the monodromy map: a tuple
+  [alpha_1, beta_1, ..., alpha_h, beta_h, sigma_1, ..., sigma_r] with
+  prod [alpha_i,beta_i] prod sigma_j = 1}
 
 intrinsic EnhancedGenus(sigma::SeqEnum : BaseGenus := 0) -> RngIntElt
-  {Genus g of the cover f: X -> Y of degree d with monodromy sigma, one permutation
-   of the sheets per elliptic point of Y = Gamma\H, Y of genus BaseGenus = h.
-   Riemann-Hurwitz: 2g - 2 = d(2h - 2) + sum_j (d - #cycles(sigma_j)).}
+  {Genus g of the cover f: X -> Y of degree d with monodromy sigma = [alpha_1,
+   beta_1, ..., alpha_h, beta_h, sigma_1, ..., sigma_r], Y = Gamma\H of genus
+   BaseGenus = h. Riemann-Hurwitz: 2g - 2 = d(2h - 2) + sum_j (d - #cycles(sigma_j)).}
 
 intrinsic EnumerateH(O::AlgQuatOrd,mu::AlgQuatOrdElt,N::RngIntElt : minimal:=false,PQMtorsion:=false,verbose:=true, lowgenus:=false, write:=false) -> Any
   {return all of the enhanced subgroups in a list with each one being a record}
@@ -192,17 +195,17 @@ Ocirc:=EnhancedSemidirectProduct(O : N:=4);
  
 tr,mu:=HasPolarizedElementOfDegree(O,1);
 mu;
--3*j + k
+3*j - k
 assert mu^2 eq -6;
 IsTwisting(O,mu);
-true [ -3*j + k, -j + k ]
+true [ 3*j - k, j - k ]
 AutmuO:=Aut(O,mu);
 AutmuO;
 Mapping from: GrpPC to Quotient by scalars of Quaternion Algebra with base ring Rational Field, defined by i^2 = 3, j^2 = -1
-<Id($), 1>
-<$.1, -3*j + k>
-<$.2, -j + k>
-<$.1 * $.2, -2*i>
+    <Id($), 1>
+    <w_mu, 3*j - k>
+    <w_chi, j - k>
+    <w_chi * w_mu, i>
  
  
 Hgens:=[ Ocirc!< 1, [ 1, 0, 2, 0 ] >, Ocirc!< 1, [ 3, 1, 0, 1 ] >, Ocirc!< 1, [ 1, 2, 2, 0 ] >, Ocirc!< 1, [ \
@@ -240,9 +243,9 @@ G:=EnhancedImageGL4(AutmuO,O,N);
 elliptic:=EnhancedEllipticElements(O,mu);
 elliptic; 
 [
-<-3*j + k, [1 0 0 0]>,
-<-j + k, [ 0  0 -1  0]>,
-<-2*i, [-1  0  0  1]>
+    <3*j - k, [1 0 0 0]>,
+    <j - k, [0 0 1 0]>,
+    <i, [ 1  0  0 -1]>
 ]
  
 mon:=EnhancedRamificationData(HGL4,G,O,mu);
@@ -252,7 +255,7 @@ mon;
 (1, 3)(2, 5)(4, 6),
 (1, 4, 6, 3, 2, 5)
 ]
-Genus(mon);
+EnhancedGenus(mon);
 0
 ```
 

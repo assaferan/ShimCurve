@@ -1,7 +1,9 @@
 
 intrinsic NormalizerPlusGenerators(O::AlgQuatOrd, mu::AlgQuatElt) -> SeqEnum
-  {Generators (in O) of Gamma_mu = O^1 <w_d : d in AutMuALSubgroup(O, mu)>, the
-  positive norm part of the image of Aut(O,mu) O^x in B^x/Q^x; see NormalizerPlusData.}
+  {Standard generators a_1, b_1, ..., a_h, b_h, e_1, ..., e_r (in O) of Gamma_mu =
+  O^1 <w_d : d in AutMuALSubgroup(O, mu)>, the positive norm part of the image of
+  Aut(O,mu) O^x in B^x/Q^x, with [a_1,b_1] ... [a_h,b_h] e_1 ... e_r scalar; see
+  NormalizerPlusData.}
   gens := NormalizerPlusData(O, mu);
   return gens;
 end intrinsic;
@@ -12,8 +14,8 @@ intrinsic NormalizerPlusGenerators(O::AlgQuatOrd, mu::AlgQuatOrdElt) -> SeqEnum
 end intrinsic;
 
 intrinsic NormalizerPlusEllipticElements(O::AlgQuatOrd, mu::AlgQuatOrdElt) -> SeqEnum, SeqEnum
-  {One elliptic element of O per Gamma_mu-conjugacy class of maximal finite cyclic
-  subgroups, and their orders; see NormalizerPlusData.}
+  {The elliptic standard generators e_1, ..., e_r of Gamma_mu, one per conjugacy
+  class of maximal finite cyclic subgroups, and their orders; see NormalizerPlusData.}
   _, ells, ords := NormalizerPlusData(O, mu);
   return ells, ords;
 end intrinsic;
@@ -169,6 +171,14 @@ intrinsic EnhancedEllipticElements(O::AlgQuatOrd,mu::AlgQuatElt) -> SeqEnum
   {return the elliptic elements of the enhanced semidirect product}
 
   return EnhancedEllipticElements(O,O!mu);
+end intrinsic;
+
+intrinsic EnhancedStandardGenerators(O::AlgQuatOrd,mu::AlgQuatElt) -> SeqEnum
+  {Lifts of the standard generators a_1, b_1, ..., a_h, b_h, e_1, ..., e_r of
+  Gamma_mu (NormalizerPlusGenerators), in the same order. Their monodromy is a
+  tuple with prod [alpha_i,beta_i] prod sigma_j = 1.}
+  Ocirc:=EnhancedSemidirectProduct(O);
+  return [ Ocirc!NormalizerToAutmuO(O,mu,a) : a in NormalizerPlusGenerators(O,mu) ];
 end intrinsic;
 
 
