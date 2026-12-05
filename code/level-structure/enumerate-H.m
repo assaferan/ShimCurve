@@ -144,12 +144,10 @@ intrinsic StandardGeneratorsGL4(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt) -> Se
 end intrinsic;
 
 intrinsic EllipticElementsGL4(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt) -> SeqEnum
-{return the elliptic elements of the associated Shimura curve as elements in GL4(Z/NZ).}
-    elliptic_elements_enhanced:=EnhancedStandardGenerators(O,mu);
-    assert forall(u){ <u,v> : u,v in elliptic_elements_enhanced | 
-		      EnhancedElementInGL4modN(u,N)*EnhancedElementInGL4modN(v,N) eq EnhancedElementInGL4modN(u*v,N) };
-    elliptic_eltsGL4:= [ EnhancedElementInGL4modN(e,N) : e in elliptic_elements_enhanced ];
-    return elliptic_eltsGL4;
+{Deprecated: use StandardGeneratorsGL4, which this returns. It gives all the
+ standard generators of Gamma_mu, the hyperbolic a_i, b_i as well as the
+ elliptic e_j, not only the elliptic elements.}
+    return StandardGeneratorsGL4(O, mu, N);
 end intrinsic;
 
 function Base26Encode(n)
@@ -578,8 +576,9 @@ intrinsic WriteSubgroupsDataToFile(file::IO, subs::SeqEnum[Rec], O::AlgQuatOrd)
       
       if (s`genus in [0,1]) then
           // genus 0: a conic. Genus 1 over a genus 0 base Gamma_mu\H (a conic):
-          // degree at most index over it. Over a genus 1 base (then X_H -> base
-          // is unramified) we know no bound, and leave the bounds empty.
+          // X_H has degree fuchsian_index over it, so q-gonality is at most
+          // 2*fuchsian_index; we store the weaker 2*index (index >=
+          // fuchsian_index). Over a genus 1 base we know no bound: leave it empty.
           if s`genus eq 0 then
               q_gon_bounds := [1,2];
           elif s`base_genus eq 0 then

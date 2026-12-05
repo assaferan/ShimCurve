@@ -165,6 +165,7 @@ function dirichlet_polygon(S, p0, act, CC)
     Append(~cand, <Abs(q), q, g>);
   end for;
   Sort(~cand, func<a, b | a[1] lt b[1] select -1 else (a[1] eq b[1] select 0 else 1)>);
+  // slack for a vertex lying on a bisector, in the tests below
   eps := 10^-20;
   V := [CC!2 + 2*CC.1, CC!-2 + 2*CC.1, CC!-2 - 2*CC.1, CC!2 - 2*CC.1];
   L := [* 0, 0, 0, 0 *];
@@ -555,6 +556,7 @@ function gamma_data(O, W)
     return (M[1,1]*z + M[1,2])/(M[2,1]*z + M[2,2]);
   end function;
   coshdist := func<z, w | 1 + Abs(z - w)^2/(2*Im(z)*Im(w))>;
+  // relative slack on the cosh(2R) bound of the search below, for rounding
   eps := 10^-8;
   ws := [AtkinLehnerElement(O, d) : d in W];
   O1gens := [B!Quaternion(m(U.i)) : i in [1..Ngens(U)]];
@@ -666,8 +668,8 @@ intrinsic GammaData(O::AlgQuatOrd, W::SeqEnum[RngIntElt]) -> SeqEnum, SeqEnum, S
  standard generators [a_1, b_1, ..., a_h, b_h, e_1, ..., e_r] of Gamma (in O),
  with [a_1,b_1] ... [a_h,b_h] e_1 ... e_r scalar; the e_j, one per
  Gamma-conjugacy class of maximal finite cyclic subgroups; their orders
- (sorted); and the genus h of Gamma\H. Cached on O per W. Runs from a fixed random seed and restores the
- caller's random state.}
+ (sorted); and the genus h of Gamma\H. Cached on O per W. Runs from a fixed
+ random seed and restores the caller's random state.}
   require IsEichler(O) : "O must be an Eichler order";
   require not IsDefinite(Algebra(O)) : "the quaternion algebra must be indefinite";
   W := Sort(SetToSequence(Set(W)));
