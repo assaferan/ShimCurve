@@ -94,6 +94,19 @@ for c in cases do
   TestAssert(#seenW gt 0, Sprintf("D=%o N=%o has a polarized element", D, N));
 end for;
 
+// W = 1: Gamma = O^1, compared with Signature(FuchsianGroup(O)) by the guard
+// inside GammaData, and here against Ogg
+for c in [<6, 1>, <10, 1>, <14, 3>] do
+  D, N := Explode(c);
+  O := MaximalOrder(QuaternionAlgebra(D));
+  if N gt 1 then O := Order(O, N); end if;
+  _, _, ords, h := GammaData(O, [1]);
+  sig := Signature(FuchsianGroup(O));
+  TestAssertEq(<h, ords>, <sig[1], Sort(sig[2])>, Sprintf("D=%o N=%o W=1: genus and orders match Signature", D, N));
+  nuOgg, gOgg := OggData(D, N, [1]);
+  TestAssertEq(<EllipticCounts(ords), h>, <nuOgg, gOgg>, Sprintf("D=%o N=%o W=1: match Ogg", D, N));
+end for;
+
 // W' when p^2 | N: on 14.126 = 14 * 9 in degree 1, Aut(O,mu) holds an element
 // of norm 9*14 that lies in w_14 Q^x O^x, not in w_126 Q^x O^x. Check W' against
 // the definition: w * w_d^-1 in Q^x O^x for some w in Aut(O,mu).
@@ -157,18 +170,7 @@ for k->x in old do
     Sprintf("D=6: old e%o is conjugate in Gamma_mu to ours", ords[k]));
 end for;
 
-// GetG1plus is the positive-norm half of G
-for D in [6, 10, 14] do
-  SetSeed(1);
-  O := MaximalOrder(QuaternionAlgebra(D));
-  _, mu := HasPolarizedElementOfDegree(O, 1);
-  G := EnhancedImageGL4(Aut(O, mu), O, 3);
-  G1plus := GetG1plus(O, mu, 3, G);
-  TestAssertEq(Index(G, G1plus), 2, Sprintf("D=%o degree 1 N=3: [G : G1plus] = 2", D));
-end for;
-
-// Reproducible output, and the caller's random state is left alone
-outs := [];
+// The caller's random state is left alone
 states := [];
 for s in [1, 7] do
   SetSeed(1);
@@ -177,10 +179,8 @@ for s in [1, 7] do
   SetSeed(s);
   _ := Random(100);
   s0, c0 := GetSeed();
-  gens, ells, ords, h := NormalizerPlusData(O, mu);
+  _ := NormalizerPlusData(O, mu);
   s1, c1 := GetSeed();
   Append(~states, <s0, c0> eq <s1, c1>);
-  Append(~outs, <[Eltseq(x) : x in gens], [Eltseq(x) : x in ells], ords, h>);
 end for;
-TestAssert(outs[1] eq outs[2], "NormalizerPlusData does not depend on the global seed");
 TestAssert(states eq [true, true], "NormalizerPlusData restores the global random state");

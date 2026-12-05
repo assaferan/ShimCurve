@@ -57,7 +57,8 @@ end function;
 intrinsic AtkinLehnerElement(O::AlgQuatOrd, d::RngIntElt) -> AlgQuatElt
 {An element of O of reduced norm d that normalizes O, for d in ALNorms(O):
  a product of one such element per prime power of d, each found by
- enumeration (from a fixed random seed, so the output depends on O and d only).}
+ enumeration. Runs from a fixed random seed and restores the caller's random
+ state.}
   require d in ALNorms(O) : "d must be an Atkin-Lehner norm of O";
   B := Algebra(O);
   s0, c0 := GetSeed();
@@ -242,6 +243,7 @@ function gamma_data(O, W)
   error if not (IsIntegral(h) and h ge 0),
     Sprintf("genus %o of Gamma\\H is not a non-negative integer", h);
   h := Integers()!h;
+  // W' = 1 did not occur in any pipeline case tried; the test calls it directly
   if W eq [1] then
     sig := Signature(G);
     assert h eq sig[1] and Sort(ords) eq Sort(sig[2]);
@@ -249,24 +251,27 @@ function gamma_data(O, W)
   return gens, ells, ords, h;
 end function;
 
-intrinsic NormalizerPlusData(O::AlgQuatOrd, mu::AlgQuatElt) -> SeqEnum, SeqEnum, SeqEnum, RngIntElt
-{For Gamma_mu = O^1 <w_d : d in W'> modulo Q^x, W' = AutMuALSubgroup(O, mu):
- generators (in O), one elliptic element of O per Gamma_mu-conjugacy class of
+intrinsic GammaData(O::AlgQuatOrd, W::SeqEnum[RngIntElt]) -> SeqEnum, SeqEnum, SeqEnum, RngIntElt
+{For Gamma = O^1 <w_d : d in W> modulo Q^x, W a subgroup of ALNorms(O):
+ generators (in O), one elliptic element of O per Gamma-conjugacy class of
  maximal finite cyclic subgroups, their orders (sorted), and the genus h of
- Gamma_mu\H. Cached on O per W'. Computed from a fixed random seed, and the
- caller's random state is restored, so the output depends on O and W' only.}
+ Gamma\H. Cached on O per W. Runs from a fixed random seed and restores the
+ caller's random state.}
   require IsEichler(O) : "O must be an Eichler order";
   require not IsDefinite(Algebra(O)) : "the quaternion algebra must be indefinite";
+  W := Sort(SetToSequence(Set(W)));
+  require 1 in W and W subset ALNorms(O) and
+          forall{<a, b> : a, b in W | (a*b) div GCD(a, b)^2 in W} :
+    "W must be a subgroup of ALNorms(O)";
   if not assigned O`NormalizerPlusCache then
     O`NormalizerPlusCache := AssociativeArray();
   end if;
-  // Aut(O,mu) and FuchsianGroup draw from the global random state: run them
-  // from a fixed seed, then restore the caller's state, so that the output
-  // and the rest of the session do not depend on whether this ran.
+  // FuchsianGroup draws from the global random state: run it from a fixed
+  // seed, then restore the caller's state, so that the rest of the session
+  // does not depend on whether this ran.
   s0, c0 := GetSeed();
   SetSeed(1);
   try
-    W := AutMuALSubgroup(O, mu);
     if not IsDefined(O`NormalizerPlusCache, W) then
       gens, ells, ords, h := gamma_data(O, W);
       O`NormalizerPlusCache[W] := <gens, ells, ords, h>;
@@ -277,6 +282,22 @@ intrinsic NormalizerPlusData(O::AlgQuatOrd, mu::AlgQuatElt) -> SeqEnum, SeqEnum,
   end try;
   SetSeed(s0, c0);
   return Explode(O`NormalizerPlusCache[W]);
+end intrinsic;
+
+intrinsic NormalizerPlusData(O::AlgQuatOrd, mu::AlgQuatElt) -> SeqEnum, SeqEnum, SeqEnum, RngIntElt
+{GammaData(O, W') for Gamma_mu = O^1 <w_d : d in W'>, W' =
+ AutMuALSubgroup(O, mu). Aut(O,mu) runs from a fixed random seed, and the
+ caller's random state is restored.}
+  s0, c0 := GetSeed();
+  SetSeed(1);
+  try
+    W := AutMuALSubgroup(O, mu);
+  catch err
+    SetSeed(s0, c0);
+    error err;
+  end try;
+  SetSeed(s0, c0);
+  return GammaData(O, W);
 end intrinsic;
 
 intrinsic NormalizerPlusData(O::AlgQuatOrd, mu::AlgQuatOrdElt) -> SeqEnum, SeqEnum, SeqEnum, RngIntElt
