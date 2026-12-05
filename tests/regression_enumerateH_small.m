@@ -104,3 +104,10 @@ TestAssert(forall{r : r in recs | EnhancedGenus(r`ram_data_elts) eq r`genus},
   "genera-D6-deg1-N3.m: the genus of each row agrees with its ram_data_elts");
 TestAssertEq(#GeneraTableToRecords(6, 1, 3 : genus := 0), #[r : r in recs | r`genus eq 0],
   "GeneraTableToRecords filters by genus");
+// an Eichler order whose Gamma_mu\H has genus 1: the stored rows say so
+recs := GeneraTableToRecords("14.42", 1, 3 : sort := false);
+TestAssert(#recs gt 0 and forall{r : r in recs | r`base_genus eq 1 and r`order_label eq "14.42"},
+  "genera-D14.42-deg1-N3.m: every row has base_genus 1");
+TestAssert(forall{r : r in recs | IsIdentity(MonodromyRelation(r`ram_data_elts, 1)) and
+    EnhancedGenus(r`ram_data_elts : BaseGenus := 1) eq r`genus},
+  "genera-D14.42-deg1-N3.m: ram_data_elts satisfies the relation and gives the genus");
