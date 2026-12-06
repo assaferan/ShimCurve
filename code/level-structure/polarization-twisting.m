@@ -169,6 +169,58 @@ function least_element_of_norm(B, bas, m, maxnorm)
   return false, _;
 end function;
 
+// Basis of {x in span(bas) : the O-coordinates of x*y are integral at p,
+// for each <p, ys> in conds}, as elements of B (bas spans a lattice in O).
+function sublattice_by_conditions(O, bas, conds)
+  B := QuaternionAlgebra(O);
+  BM := Matrix(Rationals(), [Eltseq(B!b) : b in Basis(O)])^-1;
+  A := ZeroMatrix(Rationals(), #bas, 0);
+  for pc in conds do
+    Ap := Matrix(Rationals(), [&cat[Eltseq(Vector(Eltseq(x*y))*BM) : y in pc[2]] : x in bas]);
+    den := Denominator(Ap);
+    // Clearing the prime-to-p part of the denominator keeps only p-integrality.
+    A := HorizontalJoin(A, (den div pc[1]^Valuation(den, pc[1]))*Ap);
+  end for;
+  den := Denominator(A);
+  Ai := ChangeRing(den*A, Integers());
+  Kr := KernelMatrix(VerticalJoin(Ai, ScalarMatrix(Integers(), Ncols(Ai), den)));
+  H := HermiteForm(Submatrix(Kr, 1, 1, Nrows(Kr), #bas));
+  error if Rank(H) ne 3, "sublattice_by_conditions: expected a lattice of rank 3, got", Rank(H);
+  return [&+[H[r][c]*bas[c] : c in [1..#bas]] : r in [1..Rank(H)]];
+end function;
+
+// O Eichler of non-squarefree level M in indefinite B. At p^e || M,
+// N(O_p) = Q_p^* <O_p^*, w> with O_p w = Diff_p the different, so a pure mu
+// in O normalizes O with mu^2 = -n iff locally mu is in Diff_p (v_p(n) = e)
+// or in p^k O_p^* (v_p(n) = 2k). Returns whether such mu exists, and if so
+// the lattice of mu in O^0 lying in Diff_p wherever v_p(n) = e: by Eichler
+// (type number 1) it has an element of norm n, and every such one normalizes O.
+function nonsqf_normalizing_lattice(O, L0, n, d)
+  B := QuaternionAlgebra(O);
+  disc := Discriminant(O);
+  // At p not dividing disc, mu is in Q_p^* O_p^*, so v_p(n) must be even.
+  if exists{p : p in PrimeDivisors(d) | disc mod p ne 0} then return false, _; end if;
+  bO := [B!b : b in Basis(O)];
+  T := Matrix(Rationals(), 4, 4, [Trace(x*y) : x, y in bO]);
+  dual := [&+[Ti[k]*bO[k] : k in [1..4]] : Ti in Rows(T^-1)];
+  conds := [];
+  for pe in Factorization(disc div Discriminant(B)) do
+    p, e := Explode(pe);
+    if d mod p ne 0 then
+      // mu O^# in O at p, i.e. mu in Diff_p; it exists locally.
+      // For even e the p^(e/2) O_p^* branch is omitted on purpose: Diff_p
+      // already gives a mu, and S need not be largest (see the docstring).
+      Append(~conds, <p, dual>);
+    elif IsEven(e) or not has_root_mod(0, n div p^(e+1), p^e) then
+      return false, _;
+    else
+      // mu = p^k nu with nu in O_p^* pure, k = (e+1)/2.
+      Append(~conds, <p, [B!1/p^((e+1) div 2)]>);
+    end if;
+  end for;
+  return true, sublattice_by_conditions(O, L0, conds);
+end function;
+
 ///////////////////////////////////////////////////////////////////////////
 // Isomorphism classes of polarized orders (O, +-mu) of a given degree.
 // Here O is an Eichler order of squarefree level N in an indefinite division
@@ -473,16 +525,18 @@ intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt : SearchBound :
   {return an element mu of O such that mu^2 + d*disc(O) = 0 if it exists.
   For a fixed presentation of B (the majorant comes from StandardForm(B)),
   the answer depends only on O as a lattice. The mu returned normalizes O.
-  On a maximal or Eichler order of squarefree level in an indefinite
-  division algebra, mu is the representative of class k = 1 of
-  PolarizedOrderClasses(O, d): mu = d*nu with nu in O (every normalizing mu
-  has this form), mu has the largest S = O meet Q(mu), and false means no
+  B is assumed indefinite. On a maximal or Eichler order of squarefree level
+  in an indefinite division algebra, mu is the representative of class k = 1
+  of PolarizedOrderClasses(O, d): mu = d*nu with nu in O (every normalizing
+  mu has this form), mu has the largest S = O meet Q(mu), and false means no
   such mu exists; only the classes with that S are listed, and SearchBound
-  is passed to their search (an error asks to raise it). On any other order
-  candidates not normalizing O are skipped and only the least-majorant nu of
-  each candidate is tested (on a non-Eichler order each search is also
-  capped), so the S returned need not be the largest, and false may mean
-  only "not found".}
+  is passed to their search (an error asks to raise it). On an Eichler order
+  of non-squarefree level, false also means that no such mu exists: only the
+  least-majorant nu of each candidate is tested, and if none normalizes O,
+  mu is the least-majorant element of norm d*disc(O) in a sublattice of O
+  all of whose such elements normalize O; the S returned need not be the
+  largest. On a non-Eichler order candidates not normalizing O are skipped
+  and each search is capped, so false may mean only "not found".}
   assert IsSquarefree(d);
   require SearchBound ge 0: "SearchBound must be nonnegative";
   disc := Discriminant(O);
@@ -503,14 +557,18 @@ intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt : SearchBound :
     return false, _;
   end if;
   // Over an Eichler order local embeddability implies global (Eichler), so
-  // the search below terminates. Otherwise the local filter is skipped and
-  // each search is capped: it terminates, but may miss mu or the largest S.
+  // the search below terminates. On a non-Eichler order the local filter is
+  // skipped and each search is capped: it may miss mu or the largest S.
   eichler := IsEichler(O);
   // Squarefree level: mu normalizes O iff mu = d*nu, nu in O pure, so f = d.
   sqf := eichler and IsSquarefree(disc div Discriminant(B));
   bO := Basis(O);
   K := KernelMatrix(Matrix(Integers(), 4, 1, [Integers()!Trace(y) : y in bO]));
   L0 := [&+[K[r][c]*bO[c] : c in [1..4]] : r in [1..3]];
+  if eichler and not sqf then
+    ok, Lam := nonsqf_normalizing_lattice(O, L0, n, d);
+    if not ok then return false, _; end if;
+  end if;
   // mu = f*nu with nu in O of trace 0, or nu = 2w - 1 with w in O of trace 1;
   // candidates by increasing |disc|, so on an Eichler order of squarefree
   // level the first that occurs gives the largest S.
@@ -549,6 +607,12 @@ intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt : SearchBound :
       return true, mu;
     end if;
   end for;
+  if eichler and not sqf then
+    // Lam has an element of norm n, so this search terminates.
+    _, mu := least_element_of_norm(B, Lam, n, 0);
+    assert mu in O and mu^2 + n eq 0 and forall{y : y in bO | mu*(B!y)*mu^-1 in O};
+    return true, mu;
+  end if;
   return false, _;
 end intrinsic;
 

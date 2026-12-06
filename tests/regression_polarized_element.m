@@ -60,14 +60,44 @@ if tr then
 end if;
 
 // Eichler order 6.150 (D = 6, N = 25) from its row in quaternion-orders.txt.
-// The level is not squarefree, so candidates mu = f*nu with f ne deg are
-// tried and those not normalizing O are skipped: in degree 5 the first
-// candidate found, mu = [0,5,-30,5], does not normalize O.
+// The level is not squarefree. Degree 2 has a normalizing mu, which was
+// missed when only the least-majorant element of each norm was tested;
+// degree 5 has none, as v_5(5*150) = 3 is odd and 25 || N.
 O := QuaternionOrder([&+[r[1][k]*Basis(B)[k] : k in [1..4]]/r[2] : r in
        [<[1,0,0,0],1>, <[3,-1,-1,3],2>, <[11,-11,-9,9],2>, <[25,-25,-25,25],2>]]);
 TestAssert(Discriminant(O) eq 150 and IsEichler(O), "6.150 is Eichler of level 25");
-function FalseOrNormalizes(O, d)
-  tr, mu := HasPolarizedElementOfDegree(O, d);
-  return not tr or PolNormalizes(O, mu);
-end function;
-TestAssert(FalseOrNormalizes(O, 5), "No mu, or a mu normalizing 6.150, in degree 5");
+tr, mu := HasPolarizedElementOfDegree(O, 2);
+TestAssert(tr, "Polarized element of degree 2 exists for 6.150");
+if tr then
+  TestAssertEq(Eltseq(mu), [0, 2, -42, 22], "mu for 6.150 in degree 2");
+  TestAssert(mu in O and mu^2 + 300 eq 0 and PolNormalizes(O, mu),
+             "mu in O, mu^2 = -300 and mu normalizes 6.150");
+end if;
+TestAssert(not HasPolarizedElementOfDegree(O, 5), "No polarized element of degree 5 for 6.150");
+
+// Non-squarefree level in degree 1: these were reported false although a
+// normalizing mu exists ([0,-2,-20/3,-1/3] and [0,-1,-21/2,1/2] resp.).
+SetSeed(1);
+for c in [[10, 9, 90], [21, 4, 84]] do
+  O := Order(MaximalOrder(QuaternionAlgebra(c[1])), c[2]);
+  tr, mu := HasPolarizedElementOfDegree(O, 1);
+  TestAssert(tr, Sprintf("Polarized element of degree 1 exists for D = %o, N = %o", c[1], c[2]));
+  if tr then
+    TestAssert(mu in O and mu^2 + c[3] eq 0 and PolNormalizes(O, mu),
+               Sprintf("mu in O, mu^2 = -%o and mu normalizes O for D = %o, N = %o", c[3], c[1], c[2]));
+  end if;
+end for;
+
+// Non-squarefree level with p | d: p = 3, e = 3 (D = 10, N = 27, d = 6) and
+// p = 2, e = 3 (D = 15, N = 8, d = 2), where mu = p^((e+1)/2) nu, nu in O_p^*.
+SetSeed(1);
+for c in [[10, 27, 6], [15, 8, 2]] do
+  D, N, del := Explode(c);
+  O := Order(MaximalOrder(QuaternionAlgebra(D)), N);
+  tr, mu := HasPolarizedElementOfDegree(O, del);
+  TestAssert(tr, Sprintf("Polarized element exists for %o", c));
+  if tr then
+    TestAssert(mu in O and Trace(mu) eq 0 and mu^2 + del*D*N eq 0 and PolNormalizes(O, mu),
+               Sprintf("mu in O pure, mu^2 = -del*D*N and mu normalizes O for %o", c));
+  end if;
+end for;
