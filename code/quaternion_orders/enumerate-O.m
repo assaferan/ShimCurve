@@ -234,6 +234,13 @@ generators, integer[], list of lists (of length 1 or 2) representing the element
 
 
 
+// The primitive integral vector in Q^x * x, in the basis of B.
+function PrimitiveCoordinates(x)
+  c := Eltseq(x);
+  c := [Integers() | LCM([Denominator(r) : r in c]) * r : r in c];
+  return [r div GCD(c) : r in c];
+end function;
+
 intrinsic LMFDBRowEntry(O::AlgQuatOrd, mu::AlgQuatElt) -> MonStgElt
   {the row of data that makes up the LMFDB table associated to (O,mu)}
   B:=QuaternionAlgebra(O);
@@ -255,22 +262,19 @@ intrinsic LMFDBRowEntry(O::AlgQuatOrd, mu::AlgQuatElt) -> MonStgElt
   AutmuO := Aut(O,mu);
   AutmuO_label := GroupName(Domain(AutmuO));
 
-  // gerbiness = 1 because f: Aut_{±mu}(O) --> N_{B^x}(O)/Q^x is injective
-  // this is only correct when the degree of polarization is 1! 
-  // TODO: handle this more generally
-  Kgen := [Eltseq(O!1)];
-  Kgen_str := [ Sprintf("%o",lst) : lst in Kgen ];
-  Kgen_str := Sprint(Kgen_str);
-  Kgen_str:=ReplaceString(Sprint(Kgen_str),"[","{");
+  // Gerby_gen: a unit of O generating ker(f: Aut_(+-mu)(O) -> Aut(X)), as a
+  // primitive integral vector in the basis of B, like AutmuO_generators.
+  _, kgen := AutGerbiness(O, mu);
+  Kgen_str := ReplaceString(Sprint(PrimitiveCoordinates(B!kgen)),"[","{");
   Kgen_str:=ReplaceString(Kgen_str,"]","}");
 
   is_cyclic := IsCyclic(Domain(AutmuO)) select "t" else "f";
   if IsCyclic(Domain(AutmuO)) then
     //AutmuO_generators := [ Eltseq(O!(AutmuO(Domain(AutmuO).1)`element)) ];
-    AutmuO_generators := [ Eltseq(B!(AutmuO(Domain(AutmuO).1)`element)) ];
+    AutmuO_generators := [ PrimitiveCoordinates(B!(AutmuO(Domain(AutmuO).1)`element)) ];
   else 
     //AutmuO_generators := [ Eltseq(O!(AutmuO(Domain(AutmuO).i)`element)) : i in [1,2] ];
-    AutmuO_generators := [ Eltseq(B!(AutmuO(Domain(AutmuO).i)`element)) : i in [1,2] ];;
+    AutmuO_generators := [ PrimitiveCoordinates(B!(AutmuO(Domain(AutmuO).i)`element)) : i in [1,2] ];
   end if;
 
 

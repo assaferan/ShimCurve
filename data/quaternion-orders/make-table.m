@@ -19,13 +19,14 @@ col_desc = {
  'AutmuO_size': 'the size of AutmuO',
  'AutmuO_label': 'the group label of AutmuO',
  'AutmuO_is_cyclic': 'whether AutmuO is cyclic',
- 'AutmuO_generators': 'generators of AutmuO, written in terms of the basis of O',
- 'Gerby_gen': 'generators of the kernel of the full enhanced semidirect product acting on the upper and lowe half plane' }
+ 'AutmuO_generators': 'generators of AutmuO, each written as a primitive integral vector in the basis of B',
+ 'Gerby_gen': 'a generator of the kernel of the map from AutmuO to the automorphism group of the coarse Shimura curve, cyclic of order 1, 2 or 3; it is the class of a unit of O, written as a primitive integral vector in the basis of B, like AutmuO_generators ({1,0,0,0} when the kernel is trivial)' }
 
 now we can create the table
 db.create_table('quaternion_orders_polarized', search_columns = search_cols, label_col = 'label', table_description = 'a table of polarized quaternion orders', col_description = col_desc)
 
 now copy the file from somewhere with the data which must be in the correct format for postgres to work with it and the table to accept it.
-db.quaternion_orders_polarized.copy_from('../ShimCurve/data/quaternion-orders/quaternion-orders-polarized.m', sep='?')
+db.quaternion_orders_polarized.copy_from('../ShimCurve/data/quaternion-orders/quaternion-maximal-orders-polarized.txt', sep='|')
+db.quaternion_orders_polarized.copy_from('../ShimCurve/data/quaternion-orders/quaternion-Eichler-orders-polarized.txt', sep='|')
 db.quaternion_orders.copy_from('../ShimCurve/data/quaternion-orders/quaternion-orders.m', sep='?')
 

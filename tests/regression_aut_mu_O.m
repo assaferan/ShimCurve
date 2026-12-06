@@ -38,8 +38,8 @@ function AutTestBruteSize(O, mu)
 end function;
 
 // Rows of the polarized tables: <row label, i^2, j^2, Z-basis of O, mu,
-// #Aut(O,mu), group label>, in coordinates 1, i, j, k. mu is the stored one;
-// for 33.11 zeta_6 is not in O.
+// #Aut(O,mu), group label>, in coordinates 1, i, j, k. mu is the one stored before
+// #8 changed the choice of mu; for that mu on 33.11 zeta_6 is not in O.
 H := 1/2;
 max6 := [[1,0,0,0], [H,H,H,H], [H,-H,H,-H], [H,-H,-H,H]];
 max21 := [[1,0,0,0], [H,H,0,0], [0,0,H,H], [0,0,0,1]];
