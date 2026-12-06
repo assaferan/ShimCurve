@@ -3,7 +3,7 @@ db.create_table?
 
 Let’s give the example of making a database of polarized quaternion orders:
 
-this makes the columns and the type in postgres; quaternion-orders-polarized.m is written by EnumerateOmu and has one row per isomorphism class of polarized orders (O, +-mu) of each degree, for maximal orders and Eichler orders of squarefree level
+this makes the columns and the type in postgres; the two .txt files copied below are written by EnumerateOmuTxt ('|'-separated; quaternion-orders-polarized.m from EnumerateOmu holds the same rows '?'-separated) and have one row per isomorphism class of polarized orders (O, +-mu) of each degree, for maximal orders and Eichler orders of squarefree level
 label ? order_label ? mu ? deg_mu ? nrd_mu ? AutmuO_size ? AutmuO_label ? AutmuO_is_cyclic ? AutmuO_generators ? Gerby_gen ? class_index ? disc_S ? anticommutant_form ? twobit ? is_twisting ? num_pollack
 text ? text ? integer[] ? integer ? integer ? integer ? text ? boolean ? integer[] ? integer[] ? smallint ? integer ? integer[] ? integer[] ? boolean ? integer
 
@@ -32,6 +32,7 @@ now we can create the table
 db.create_table('quaternion_orders_polarized', search_columns = search_cols, label_col = 'label', table_description = 'a table of polarized quaternion orders', col_description = col_desc)
 
 now copy the file from somewhere with the data which must be in the correct format for postgres to work with it and the table to accept it.
-db.quaternion_orders_polarized.copy_from('../ShimCurve/data/quaternion-orders/quaternion-orders-polarized.m', sep='?')
+db.quaternion_orders_polarized.copy_from('../ShimCurve/data/quaternion-orders/quaternion-maximal-orders-polarized.txt', sep='|')
+db.quaternion_orders_polarized.copy_from('../ShimCurve/data/quaternion-orders/quaternion-Eichler-orders-polarized.txt', sep='|')
 db.quaternion_orders.copy_from('../ShimCurve/data/quaternion-orders/quaternion-orders.m', sep='?')
 
