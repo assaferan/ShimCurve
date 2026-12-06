@@ -62,15 +62,23 @@ intrinsic HPermutationCharacter(G::., H::.) -> .
 end intrinsic;
 
 
-// expected file format: label:level:cond:dim:rank:traces
+// expected file format: label:level:cond:dim:rank:traces, where rank is the
+// analytic rank of the Galois orbit, analytic_rank * dim (see make_cmfdata.py).
 intrinsic CMFLoad(D::RngIntElt, N::RngIntElt : cmfdatafile:="cmfdata.txt", levelbound:=-1) -> Assoc
-{Loads CMF records from cmfdatafile whose level divides levelbound (default D*N^2).}
+{Loads CMF records from cmfdatafile whose level divides levelbound (default D*N^2). The rank field is the analytic rank of the whole Galois orbit, analytic_rank * dim, as built by make_cmfdata.py.}
     if levelbound eq -1 then levelbound := D*N^2; end if;
     S := [Split(s,":"): s in Split(Read(cmfdatafile))];
     S := [r:r in S|IsDivisibleBy(levelbound, level) where level:=atoi(r[2]) ];
     S := [rec<cmfrec|label:=r[1],level:=atoi(r[2]),cond:=atoi(r[3]),dim:=atoi(r[4]),rank:=atoi(r[5]),traces:=eval(r[6])> : r in S];
     X := AssociativeArray();
-    for r in S do X[r`label] := r; end for;
+    for r in S do
+        // All conjugates share one analytic rank. A per-form rank (an older
+        // cmfdata.txt) shows up as a rank not divisible by dim, e.g. 67.2.a.b.
+        error if not IsDivisibleBy(r`rank, r`dim),
+            "CMFLoad: rank of " cat r`label cat " in " cat cmfdatafile
+            cat " is not a multiple of dim; rebuild it with make_cmfdata.py";
+        X[r`label] := r;
+    end for;
     return X;
 end intrinsic;
 
