@@ -1,10 +1,37 @@
 // CMFLoad below requires downloading the appropriate cmf data (cmfdata.txt)
 
-intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
-    {Outputs data table for the shimura curves X0(D;N), where D a quaternion discriminant and N coprime to D in the box D =< DBound and N <= NBound. One row per class of polarized orders (O, +-mu) of degree 1, labelled by its mu_label discB.discO.1.k; an order with no such class gets no row. Needs ./code/jacobian_decomp/cmfdata.txt.}
+intrinsic X0DNBaseGenus(D::RngIntElt, N::RngIntElt, g::RngIntElt, W::SeqEnum[RngIntElt]) -> RngIntElt
+    {The genus h of the quotient of the upper half plane by Gamma = O^1 <w_m : m in W>, for O an Eichler order of level N >= 1 (N need not be squarefree) in the quaternion algebra of discriminant D > 1, coprime to N, X_0(D;N) of genus g, and W a subgroup of the Atkin-Lehner group, given as the list of all its elements (Hall divisors m of D*N, 1 included). g is a cross-check: it is refused unless it is the genus of X_0(D;N) from Ogg's formula, SignatureX0DN(D, N)[1]. This is the h of NormalizerPlusData(O, mu) for W = AutMuALSubgroup(O, mu), computed by Riemann-Hurwitz from Ogg's fixed point counts instead of a fundamental domain.}
+    // D must be a discriminant: SignatureX0DN has no cusp term, so D = 1
+    // (X_0(N)) would give a wrong h.
+    error if not (D gt 1 and MoebiusMu(D) eq 1 and N ge 1 and GCD(D, N) eq 1),
+        Sprintf("X0DNBaseGenus: D = %o, N = %o is not a quaternion discriminant D > 1 and a level N >= 1 coprime to it", D, N);
+    // W is used as a group below (#W, one w_m per element): refuse a list
+    // that is not one, and a g that is not Ogg's genus of X_0(D;N).
+    DN := D*N;
+    error if not (1 in W and #Set(W) eq #W
+                  and forall{m : m in W | m gt 0 and DN mod m eq 0 and GCD(m, DN div m) eq 1}
+                  and forall{<m, n> : m, n in W | (m*n div GCD(m, n)^2) in W}),
+        Sprintf("X0DNBaseGenus: W = %o is not a subgroup of the Atkin-Lehner group of X_0(%o;%o)", W, D, N);
+    gOgg := SignatureX0DN(D, N)[1];
+    error if g ne gOgg,
+        Sprintf("X0DNBaseGenus: g = %o is not the genus %o of X_0(%o;%o)", g, gOgg, D, N);
+    // 2g-2 = #W*(2h-2) + sum_m F_m, F_m the fixed points of w_m: a point
+    // stabilizer is cyclic, so it is <w_m> for one m. The quotient by <w_m>
+    // has genus (2g+2-F_m)/4 (SignatureX0DNmodAtkinLehnerElement).
+    F := [2*g + 2 - 4*SignatureX0DNmodAtkinLehnerElement(D, N, m)[1] : m in W | m ne 1];
+    h := 1 + (2*g - 2 - &+([0] cat F)) / (2*#W);
+    error if not (IsIntegral(h) and 0 le h and h le g),
+        Sprintf("X0DNBaseGenus: genus %o of X_0(%o;%o)/W, W = %o, is not in 0..%o", h, D, N, W, g);
+    return Integers()!h;
+end intrinsic;
 
+intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true, DNBound:=DBound) -> Any
+    {Outputs data table for the shimura curves X0(D;N), where D a quaternion discriminant and N squarefree and coprime to D, with D <= DBound, 1 <= N <= NBound and D*N <= DNBound; N = 1 gives the maximal orders, so NBound = 1 gives exactly those. One row per class of polarized orders (O, +-mu) of degree 1, labelled by its mu_label discB.discO.1.k; an order with no such class gets no row. Needs ./code/jacobian_decomp/cmfdata.txt (see make_cmfdata.py there).}
+
+    error if NBound lt 1, "X0DNdata: NBound must be at least 1";
     filename := Sprintf("./data/genera-tables/SignatureTableX0DN_%o_%o.txt", DBound, NBound);
-    header := "label|Glabel|all_degree1_points_known|autmuO_norms|bad_primes|base_gerbiness|cm_discriminants|coarse_class|coarse_class_num|coarse_index|coarse_label|coarse_num|conductor|curve_label|deg_mu|dims|discB|discO|fine_label|fine_num|fuchsian_index|galEnd|generators|genus|genus_minus_rank|gerbiness|aut_gerbiness|has_obstruction|index|is_coarse|is_split|lattice_labels|lattice_x|level|level_is_squarefree|level_radical|level_is_prime|level_is_prime_power|log_conductor|models|mu_label|mults|name|newforms|nu2|nu3|nu4|nu6|num_bad_primes|num_known_degree1_noncm_points|num_known_degree1_points|obstructions|order_label|parents|parents_conj|pointless|power|psl2label|q_gonality|q_gonality_bounds|qbar_gonality|qbar_gonality_bounds|ram_data_elts|rank|reductions|scalar_label|simple|squarefree|torsion|trace_hash|traces\n";
+    header := "label|Glabel|all_degree1_points_known|autmuO_norms|bad_primes|base_genus|base_gerbiness|cm_discriminants|coarse_class|coarse_class_num|coarse_index|coarse_label|coarse_num|conductor|curve_label|deg_mu|dims|discB|discO|fine_label|fine_num|fuchsian_index|galEnd|generators|genus|genus_minus_rank|gerbiness|aut_gerbiness|has_obstruction|index|is_coarse|is_split|lattice_labels|lattice_x|level|level_is_squarefree|level_radical|level_is_prime|level_is_prime_power|log_conductor|models|mu_label|mults|name|newforms|nu2|nu3|nu4|nu6|num_bad_primes|num_known_degree1_noncm_points|num_known_degree1_points|obstructions|order_label|parents|parents_conj|pointless|power|psl2label|q_gonality|q_gonality_bounds|qbar_gonality|qbar_gonality_bounds|ram_data_elts|rank|reductions|scalar_label|simple|squarefree|torsion|trace_hash|traces\n";
     mu_label_col := Index(Split(header, "|"), "mu_label");
 
     // Collect already-computed mu_labels so we can resume without recomputing.
@@ -59,7 +86,7 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
     else
         f := Open(filename, "w"); delete f;
         fprintf filename, header;
-        fprintf filename, "text|text|boolean|integer[]|integer[]|integer|integer[]|text|integer|integer|text|integer|integer[]|text|integer|integer[]|integer|integer|text|integer|integer|text|integer[]|integer|integer|integer|integer|smallint|integer|boolean|boolean|text[]|integer[]|integer|boolean|integer|boolean|boolean|numeric|smallint|text|integer[]|text|text[]|integer|integer|integer|integer|integer|integer|integer|integer[]|text|text[]|integer[]|boolean|boolean|text|integer|integer[]|integer|integer[]|numeric[]|integer|text[]|text|boolean|boolean|integer[]|bigint|integer[]\n\n";
+        fprintf filename, "text|text|boolean|integer[]|integer[]|integer|integer|integer[]|text|integer|integer|text|integer|integer[]|text|integer|integer[]|integer|integer|text|integer|integer|text|integer[]|integer|integer|integer|integer|smallint|integer|boolean|boolean|text[]|integer[]|integer|boolean|integer|boolean|boolean|numeric|smallint|text|integer[]|text|text[]|integer|integer|integer|integer|integer|integer|integer|integer[]|text|text[]|integer[]|boolean|boolean|text|integer|integer[]|integer|integer[]|numeric[]|integer|text[]|text|boolean|boolean|integer[]|bigint|integer[]\n\n";
     end if;
     // Preload the degree 1 classes of polarized orders from the polarized
     // tables: order_label -> [<mu_label, AutmuO_size, mu in the stored basis>].
@@ -112,7 +139,7 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
         // we want N that are coprime to D and square-free.
         for N in [N : N in [1..NBound] | GCD(D,N) eq 1] do
             if (Gcd(D,N) gt 1) or (not IsSquarefree(N)) then continue; end if; // D and N are artificially coprime, local ideal theory is simpler when N is squarefree
-            if (D*N gt 400) or (N eq 1) then continue; end if; // a bound that we artificially impose
+            if D*N gt DNBound then continue; end if;
             if verbose then printf "D = %o, N = %o\n", D, N; end if;
             ord_label := N eq 1 select Sprintf("%o", D) else Sprintf("%o.%o", D, D*N);
             if IsDefined(ord_data, ord_label) then
@@ -160,6 +187,7 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
             conductor := #conductor eq 0 select "{}" else "{" cat Join(["{" cat Sprintf("%o", fac[1]) cat "," cat Sprintf("%o", fac[2]) cat "}" : fac in conductor], ",") cat "}";
             for cl in classes do
                 mu_label, size_AutmuO, mu := Explode(cl);
+                base_genus := X0DNBaseGenus(D, N, genus, AutMuALSubgroup(O, mu));
                 coarse_index:=size_AutmuO;
                 coarse_label:=Sprintf("1.%o.%o.%o.1", size_AutmuO, genus, coarse_class);
                 coarse_num:=1;
@@ -177,7 +205,9 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
                 gerbiness := AutGerbiness(O, mu);
                 // K is an extension of ker(f) by K meet O^x = <-1>, so #K = 2 * gerbiness.
                 base_gerbiness := 2 * gerbiness;
-                aut_gerbiness := 1;
+                // Equal to gerbiness (asserted in enumerate-H.m). Both are 1 here: S^x
+                // is larger than {+-1} only if D*N is 1 or 3, and D*N >= 6.
+                aut_gerbiness := gerbiness;
                 has_obstruction:="\\N";
                 index:=size_AutmuO;
                 is_coarse:="F";
@@ -186,7 +216,7 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
                 lattice_x:="\\N";
                 level:=N;
                 level_is_squarefree:=IsSquarefree(N) select "T" else "F";
-                level_radical:=&*PrimeDivisors(N);
+                level_radical:=&*[Integers() | p : p in PrimeDivisors(N)]; // 1 for N = 1
                 level_is_prime := IsPrime(N) select "T" else "F";
                 level_is_prime_power := (N gt 1 and IsPrimePower(N)) select "T" else "F";
                 log_conductor:="\\N";
@@ -226,7 +256,7 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
                 torsion:="\\N";
                 trace_hash:="\\N";
                 traces:="\\N";
-                fprintf filename, Sprintf("%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o\n",label,Glabel,all_degree1_points_known,autmuO_norms,bad_primes,base_gerbiness,cm_discriminants,coarse_class,coarse_class_num,coarse_index,coarse_label,coarse_num,conductor,curve_label,deg_mu,dims,discB,discO,fine_label,fine_num,fuchsian_index,galEnd,generators,genus,genus_minus_rank,gerbiness,aut_gerbiness,has_obstruction,index,is_coarse,is_split,lattice_labels,lattice_x,level,level_is_squarefree,level_radical,level_is_prime,level_is_prime_power,log_conductor,models,mu_label,mults,name,newforms,nu2,nu3,nu4,nu6,num_bad_primes,num_known_degree1_noncm_points,num_known_degree1_points,obstructions,order_label,parents,parents_conj,pointless,power,psl2label,q_gonality,q_gonality_bounds,qbar_gonality,qbar_gonality_bounds,ram_data_elts,rank,reductions,scalar_label,simple,squarefree,torsion,trace_hash,traces);
+                fprintf filename, Sprintf("%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o|%o\n",label,Glabel,all_degree1_points_known,autmuO_norms,bad_primes,base_genus,base_gerbiness,cm_discriminants,coarse_class,coarse_class_num,coarse_index,coarse_label,coarse_num,conductor,curve_label,deg_mu,dims,discB,discO,fine_label,fine_num,fuchsian_index,galEnd,generators,genus,genus_minus_rank,gerbiness,aut_gerbiness,has_obstruction,index,is_coarse,is_split,lattice_labels,lattice_x,level,level_is_squarefree,level_radical,level_is_prime,level_is_prime_power,log_conductor,models,mu_label,mults,name,newforms,nu2,nu3,nu4,nu6,num_bad_primes,num_known_degree1_noncm_points,num_known_degree1_points,obstructions,order_label,parents,parents_conj,pointless,power,psl2label,q_gonality,q_gonality_bounds,qbar_gonality,qbar_gonality_bounds,ram_data_elts,rank,reductions,scalar_label,simple,squarefree,torsion,trace_hash,traces);
             end for;
         end for;
     end for;

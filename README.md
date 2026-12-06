@@ -41,6 +41,18 @@ EnumerateOmu(1000 : write:=true);
 ```
 (and ```EnumerateOmuTxt(1000 : write:=true)``` for the two ```.txt``` files; rows are the isomorphism classes of polarized orders of each degree, for maximal orders and Eichler orders of squarefree level, built from the stored bases in ```quaternion-orders.txt```) to generate the tables in ```data/quaternion-orders```, which in turn form the tables ```quaternion_orders``` and ```quaternion_orders_polarized```.
 
+The tables ```data/genera-tables/SignatureTableX0DN_400_400.txt``` (maximal and Eichler orders, DN <= 400) and ```SignatureTableX0DN_1000_1.txt``` (maximal orders, D < 1000) have one row per class of polarized orders of degree 1, read from the polarized ```.txt``` files above. Their column ```base_genus``` is the genus $h$ of $\Gamma_\mu\backslash\mathcal{H}$, as in the genera tables; ```X0DNBaseGenus``` computes it by Riemann-Hurwitz from Ogg's fixed point counts of the $w_m$, $m \in$ ```AutMuALSubgroup(O, mu)```, since the fundamental domain behind ```NormalizerPlusData``` takes minutes per order already at D = 142. They were written from the root of the repository by
+```
+X0DNdata(400, 400);
+X0DNdata(1000, 1);
+```
+(about 114 s together, 38 s and 76 s, measured on one Apple Silicon Mac). ```X0DNdata``` writes N = 1..NBound (N = 1 is the maximal order), so NBound = 1 gives exactly the maximal orders. It refuses to resume a file with another header or with old mu_labels: move such a file aside first. It reads the Jacquet-Langlands decomposition of the Jacobian from ```code/jacobian_decomp/cmfdata.txt```, which is not in the repository. Build it with
+```
+pip install psycopg2-binary
+python3 code/jacobian_decomp/make_cmfdata.py
+```
+which reads the weight 2 newforms of trivial character and level up to 1000 from the LMFDB's public database mirror (about 15 s, 5951 lines). Its rank field is the analytic rank of the Galois orbit, LMFDB's analytic_rank times dim, so the rank column is the analytic rank of the Jacobian. LMFDB's analytic_rank is not proved for every newform (its column analytic_rank_proved); the script reports how many lines have it false, and for the 5951 lines in range (level <= 1000) it is 0. ```CMFLoad``` refuses the whole file if any line, at any level, has a rank that is not a multiple of its dim.
+
 # Types
 
 Since it is not straightforward to work with $G$ directly in MAGMA, new 'types' have been created to support it. These are:
