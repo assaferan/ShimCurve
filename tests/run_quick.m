@@ -31,6 +31,10 @@ print "Running tests/regression_polarized_writers.m";
 load "tests/regression_polarized_writers.m";
 
 print "";
+print "Running tests/regression_x0dn_rank.m";
+load "tests/regression_x0dn_rank.m";
+
+print "";
 print "Running tests/data_roundtrip.m";
 load "tests/data_roundtrip.m";
 
