@@ -36,8 +36,11 @@ print "Running tests/regression_polarized_writers.m";
 load "tests/regression_polarized_writers.m";
 
 print "";
-print "Running tests/data_roundtrip.m";
+print "Running tests/regression_genera_generate.m";
 load "tests/regression_genera_generate.m";
+
+print "";
+print "Running tests/data_roundtrip.m";
 load "tests/data_roundtrip.m";
 
 print "";
