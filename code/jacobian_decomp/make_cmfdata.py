@@ -11,7 +11,9 @@ in code/jacobian_decomp/helpers.m:
   cond    conductor of the nebentypus (1 = trivial character)
   dim     dimension of the Galois orbit over Q
   rank    analytic rank of the whole Galois orbit, analytic_rank * dim
-          (the analytic rank of the abelian variety A_f, LMFDB convention)
+          (the analytic rank of the abelian variety A_f, LMFDB convention).
+          LMFDB's analytic_rank is not always proved; the script reports how
+          many records have analytic_rank_proved false.
   traces  trace over the orbit of a_p, one entry for each prime p < 1000
 
 This is the format of Sutherland's cmfdata.txt
@@ -47,15 +49,16 @@ def main():
     conn = psycopg2.connect(host="devmirror.lmfdb.xyz", dbname="lmfdb",
                             user="lmfdb", password="lmfdb", connect_timeout=60)
     cur = conn.cursor()
-    q = ("select label, level, char_conductor, dim, analytic_rank, traces "
+    q = ("select label, level, char_conductor, dim, analytic_rank, traces, "
+         "analytic_rank_proved "
          "from mf_newforms where weight = 2 and level <= %s")
     if not a.all_characters:
         q += " and char_orbit_index = 1"
     q += " order by level, char_orbit_index, hecke_orbit"
     cur.execute(q, (a.maxlevel,))
-    n = 0
+    n = unproved = 0
     with open(a.out, "w") as f:
-        for label, level, cond, dim, ar, traces in cur:
+        for label, level, cond, dim, ar, traces, proved in cur:
             assert ar is not None, label
             # traces[0] is a_1 = dim; the trace form runs to a_1000.
             assert traces is not None and len(traces) >= 997 and traces[0] == dim, label
@@ -63,7 +66,9 @@ def main():
                 label, level, cond, dim, ar * dim,
                 ",".join(str(int(traces[p - 1])) for p in PRIMES)))
             n += 1
-    print("wrote %d records to %s" % (n, a.out))
+            unproved += not proved
+    print("wrote %d records to %s, %d with analytic_rank_proved false"
+          % (n, a.out, unproved))
 
 
 if __name__ == "__main__":
