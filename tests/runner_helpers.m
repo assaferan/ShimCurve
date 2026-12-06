@@ -1,53 +1,152 @@
 // Used by tests/run_all.m and tests/run_quick.m after tests/test_helpers.m.
 // Magma rejects load inside try and eval, and an error ends a magma -b run
-// with exit status 0, so each test file runs in its own magma process; its
-// counts come back through a file that TestRestoreCounts keeps up to date.
+// with exit status 0 (or, like an undeclared identifier, skips one statement),
+// so each test file runs in its own magma process, whose log is scanned for
+// errors; its counts come back through a file TestRestoreCounts keeps updated.
 
-function RunnerTmp(suffix)
-  dir := GetEnv("TMPDIR");
-  if dir eq "" then
-    dir := "/tmp/";
-  elif dir[#dir] ne "/" then
-    dir cat:= "/";
-  end if;
-  return Sprintf("%oshimcurve-tests-%o.%o", dir, Getpid(), suffix);
+// s quoted for a POSIX shell.
+function ShellQuote(s)
+  return "'" cat SubstituteString(s, "'", "'\\''") cat "'";
 end function;
 
-// Runs file in a fresh magma with spec, and CHIMP from chimp_spec unless it is
-// "". Adds its counts to this process's; an error that is not a TestFail
-// counts as one failure, so a file that stops early is never double counted.
-procedure RunTestFile(file, chimp_spec)
-  driver := RunnerTmp("m");
-  counts_file := RunnerTmp("counts");
-  done_file := RunnerTmp("done");
-  log_file := RunnerTmp("log");
-  _ := System(Sprintf("rm -f %o %o %o", counts_file, done_file, log_file));
-  chimp := chimp_spec eq "" select "" else
-    Sprintf("try AttachSpec(\"%o\"); catch e ; end try;\n", chimp_spec);
+// s as a Magma string literal.
+function MagmaQuote(s)
+  s := SubstituteString(s, "\\", "\\\\");
+  return "\"" cat SubstituteString(s, "\"", "\\\"") cat "\"";
+end function;
+
+function StartsWith(s, prefix)
+  return #s ge #prefix and s[1..#prefix] eq prefix;
+end function;
+
+// lines with each line that Magma wrapped, ending in a backslash, rejoined.
+function Unwrap(lines)
+  out := [];
+  carry := "";
+  for l in lines do
+    if #l gt 0 and l[#l] eq "\\" then
+      carry cat:= l[1..#l - 1];
+    else
+      Append(~out, carry cat l);
+      carry := "";
+    end if;
+  end for;
+  return carry eq "" select out else out cat [carry];
+end function;
+
+// The error lines Magma printed in lines, each with the "In file" line that
+// locates it when there is one. TestFail's own error is left out, as the
+// child has already counted it. Caught errors print nothing.
+function ErrorLines(lines)
+  prefixes := ["User error", "Runtime error", "Internal error", "System error",
+               "Fatal error", "Syntax error"];
+  errs := [];
+  for i in [1..#lines] do
+    l := lines[i];
+    if exists{p : p in prefixes | StartsWith(l, p)} and
+       not StartsWith(l, "Runtime error: Test failed:") then
+      j := i - 1;
+      while j ge Max(1, i - 4) and not StartsWith(lines[j], "In file") do
+        j -:= 1;
+      end while;
+      if j ge Max(1, i - 4) then
+        // Magma also wraps the location without a backslash.
+        loc := lines[j];
+        for k in [j + 1..i - 1] do
+          if loc[#loc] eq ":" or StartsWith(lines[k], ">>") then break; end if;
+          loc cat:= (loc[#loc] eq " " select "" else " ") cat lines[k];
+        end for;
+        l := Sprintf("%o (%o)", l, loc[#loc] eq ":" select loc[1..#loc - 1] else loc);
+      end if;
+      Append(~errs, l);
+    end if;
+  end for;
+  return errs;
+end function;
+
+function ReadCounts(counts_file)
+  if not OpenTest(counts_file, "r") then
+    return [0, 0, 0];
+  end if;
+  try
+    counts := eval Read(counts_file);
+  catch e
+    counts := "unreadable";
+  end try;
+  error if Type(counts) ne SeqEnum or #counts ne 3 or
+    exists{c : c in counts | Type(c) ne RngIntElt},
+    "malformed counts file";
+  return counts;
+end function;
+
+// Runs file in a fresh magma, with CHIMP from chimp_spec unless it is "", in
+// the private directory dir. Returns its counts plus one failure if it logged
+// an error other than a TestFail, or did not finish without counting one.
+function RunInDir(file, chimp_spec, dir)
+  driver := dir cat "/driver.m";
+  counts_file := dir cat "/counts";
+  done_file := dir cat "/done";
+  log_file := dir cat "/log";
+  chimp := chimp_spec eq "" select "" else Sprintf(
+    "try AttachSpec(%o); catch e printf \"AttachSpec failed: %%o\\n\", e`Object; end try;\n",
+    MagmaQuote(chimp_spec));
   Write(driver, Sprintf(
     "AttachSpec(\"spec\");\n%oload \"tests/test_helpers.m\";\n"
-    cat "Z := Integers(); Z`ShimCurveTestCountsFile := \"%o\";\nTestReset();\n"
-    cat "load \"%o\";\nWrite(\"%o\", \"done\");\n",
-    chimp, counts_file, file, done_file) : Overwrite := true);
+    cat "Z := Integers(); Z`ShimCurveTestCountsFile := %o;\nTestReset();\n"
+    cat "load %o;\nWrite(%o, \"done\");\n",
+    chimp, MagmaQuote(counts_file), MagmaQuote(file), MagmaQuote(done_file)));
 
-  print "";
-  print "Running", file;
-  _ := System(Sprintf("magma -b %o < /dev/null 2>&1 | tee %o", driver, log_file));
+  cmd := GetEnv("MAGMA_CMD");
+  if cmd eq "" then
+    cmd := "magma";
+  end if;
+  _ := System(Sprintf("%o -b %o < /dev/null 2>&1 | tee %o",
+    ShellQuote(cmd), ShellQuote(driver), ShellQuote(log_file)));
 
-  counts := OpenTest(counts_file, "r") select eval Read(counts_file) else [0, 0, 0];
-  if not OpenTest(done_file, "r") and counts[2] eq 0 then
-    // Report from the last line that mentions an error to the end of the log.
-    lines := OpenTest(log_file, "r") select Split(Read(log_file), "\n") else [];
-    i := #lines;
-    while i gt 1 and Position(lines[i], "rror") eq 0 do
-      i -:= 1;
-    end while;
-    msg := #lines eq 0 select "no output" else &cat[lines[j] cat " " : j in [i..#lines]];
-    printf "[FAIL] %o stopped with an error: %o\n", file, msg;
+  counts := ReadCounts(counts_file);
+  lines := OpenTest(log_file, "r") select Unwrap(Split(Read(log_file), "\n")) else [];
+  errs := ErrorLines(lines);
+  if #errs gt 0 then
+    printf "[FAIL] %o: %oerror: %o%o\n", file,
+      counts[2] gt 0 select "after a failed check, " else "", errs[1],
+      #errs gt 1 select Sprintf(" (and %o more)", #errs - 1) else "";
+    counts[2] +:= 1;
+  elif not OpenTest(done_file, "r") and counts[2] eq 0 then
+    tail := [l : l in lines | l ne ""];
+    tail := tail[Max(1, #tail - 2)..#tail];
+    printf "[FAIL] %o did not finish (killed, quit, crashed or a rethrown error); last output: %o\n",
+      file, #tail eq 0 select "none" else Join(tail, " | ");
     counts[2] +:= 1;
   end if;
-  TestRestoreCounts([TestCounts()[k] + counts[k] : k in [1..3]]);
-  _ := System(Sprintf("rm -f %o %o %o %o", driver, counts_file, done_file, log_file));
+  return counts;
+end function;
+
+// Adds file's counts to this process's. A missing file, or an error in the
+// runner itself, counts as one failure for file.
+procedure RunTestFile(file, chimp_spec)
+  print "";
+  print "Running", file;
+  dir := "";
+  try
+    if not OpenTest(file, "r") then
+      printf "[FAIL] %o does not exist or cannot be read\n", file;
+      TestBump(2);
+    else
+      dir := Pipe("mktemp -d \"${TMPDIR:-/tmp}/shimcurve-tests.XXXXXX\"", "");
+      dir := dir[#dir] eq "\n" select dir[1..#dir - 1] else dir;
+      counts := RunInDir(file, chimp_spec, dir);
+      TestRestoreCounts([TestCounts()[k] + counts[k] : k in [1..3]]);
+    end if;
+  catch e
+    // The last line of the message is the error itself.
+    msg := [l : l in Split(Sprint(e`Object), "\n") | l ne ""];
+    printf "[FAIL] %o: the test runner failed: %o\n", file,
+      #msg eq 0 select "no message" else msg[#msg];
+    TestBump(2);
+  end try;
+  if dir ne "" then
+    _ := System("rm -rf " cat ShellQuote(dir));
+  end if;
 end procedure;
 
 // Prints the summary and exits with status 1 if anything failed.
