@@ -31,8 +31,8 @@ counted.
 `tests/run_all.m` also runs the tests of the PQM-surface code (`code/pqm-surfaces`),
 which need [CHIMP](https://github.com/edgarcosta/CHIMP), Edgar Costa's collection of
 Magma packages (it supplies `HeuristicEndomorphismAlgebra`, `ComplexFieldExtra` and
-others), and PARI/GP's `gp` on the `PATH`. Clone CHIMP with its submodules next to
-this repository, so that its spec file is `../CHIMP/CHIMP.spec` from here:
+others), and PARI/GP's `gp`, version 2.9 or later, on the `PATH`. Clone CHIMP with its
+submodules next to this repository, so that its spec file is `../CHIMP/CHIMP.spec`:
 ```
 git clone --recurse-submodules https://github.com/edgarcosta/CHIMP.git ../CHIMP
 ```

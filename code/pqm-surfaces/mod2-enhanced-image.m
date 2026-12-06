@@ -4,9 +4,14 @@
 function polredbest_checked(f)
   cmd := Sprintf("u = polredbest(Pol(Vecrev(%o)), 1); print(Vecrev(Vec(u[1])), \";\", Vecrev(Vec(lift(u[2]))))",
                  Coefficients(f));
-  out := Pipe("gp -q -D timer=0 -D debugmem=0 -D parisizemax=2000000000", cmd);
+  // -f skips ~/.gprc, which could change the output format.
+  try
+    out := Pipe("gp -f -q -D timer=0 -D debugmem=0 -D parisizemax=2000000000", cmd);
+  catch e
+    error "polredbest needs PARI/GP's gp (2.9 or later) on the PATH; running it failed:", e`Object;
+  end try;
   parts := Split(&cat Split(out, "\n"), ";");
-  error if #parts ne 2, "polredbest via gp failed (is gp on the PATH?):", out;
+  error if #parts ne 2, "polredbest via gp failed:", out;
   g := Parent(f)![StringToInteger(c) : c in Split(parts[1], "[], ")];
   a := [StringToRational(c) : c in Split(parts[2], "[], ")];
   error if Degree(g) ne Degree(f) or #a gt Degree(g), "polredbest via gp returned", out;
