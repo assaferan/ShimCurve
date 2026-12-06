@@ -80,14 +80,14 @@ EnumerateOmu(1000 : write:=true);
 The tables ```data/genera-tables/SignatureTableX0DN_400_400.txt``` (Eichler orders, 2 <= N, DN <= 400) and ```SignatureTableX0DN_1000_1.txt``` (maximal orders, D < 1000) have one row per class of polarized orders of degree 1, read from the polarized ```.txt``` files above. They were written from the root of the repository by
 ```
 X0DNdata(400, 400);
-X0DNdata(1000, 1);
+X0DNdata(1000, 1 : Maximal := true);
 ```
-(about 5 s together; seeded and unseeded runs gave byte-identical files). ```X0DNdata``` covers N = 1 only when NBound = 1, and refuses to resume a file with another header or with old mu_labels: move such a file aside first. It reads the Jacquet-Langlands decomposition of the Jacobian from ```code/jacobian_decomp/cmfdata.txt```, which is not in the repository. Build it with
+(about 6 s together; seeded and unseeded runs gave byte-identical files). By default ```X0DNdata``` writes N = 2..NBound; ```Maximal := true``` writes N = 1 only and needs NBound = 1. It refuses to resume a file with another header or with old mu_labels: move such a file aside first. It reads the Jacquet-Langlands decomposition of the Jacobian from ```code/jacobian_decomp/cmfdata.txt```, which is not in the repository. Build it with
 ```
 pip install psycopg2-binary
 python3 code/jacobian_decomp/make_cmfdata.py
 ```
-which reads the weight 2 newforms of trivial character and level up to 1000 from the LMFDB's public database mirror (about 15 s, 5951 lines). Its rank field is the analytic rank of the Galois orbit, analytic_rank * dim, so the rank column is the analytic rank of the Jacobian; ```CMFLoad``` refuses a file whose rank is not a multiple of dim.
+which reads the weight 2 newforms of trivial character and level up to 1000 from the LMFDB's public database mirror (about 15 s, 5951 lines). Its rank field is the analytic rank of the Galois orbit, LMFDB's analytic_rank times dim, so the rank column is the analytic rank of the Jacobian. LMFDB's analytic_rank is not proved for every newform (its column analytic_rank_proved); the script reports how many lines have it false. ```CMFLoad``` refuses the whole file if any line, at any level, has a rank that is not a multiple of its dim.
 
 # Types
 

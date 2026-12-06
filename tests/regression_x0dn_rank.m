@@ -38,9 +38,15 @@ System(Sprintf("sed 's/^85.2.a.b:85:1:2:2:/85.2.a.b:85:1:2:1:/' %o > %o", XRFixt
 TestAssert("85.2.a.b:85:1:2:1:" in Read(perform), "per-form copy of the fixture written");
 err := XRError(func< | CMFLoad(85, 1 : cmfdatafile := perform, levelbound := 85)>);
 TestAssert("notamultipleofdim" in err, "CMFLoad refuses a rank that is not a multiple of dim");
+// Also at a level whose own records are fine: the check reads every record.
+TestAssertEq({<r`label, r`dim> : r in CMFLoad(15, 1 : cmfdatafile := XRFixture, levelbound := 15)},
+             {<"15.2.a.a", 1>}, "level 15 of the fixture is one form of dim 1");
+err := XRError(func< | CMFLoad(15, 1 : cmfdatafile := perform, levelbound := 15)>);
+TestAssert("notamultipleofdim" in err, "CMFLoad(15, 1) refuses the per-form file too");
 
-// X0DNdata(85, 1) writes the N = 1 rows, one per degree 1 class of a maximal
-// order, in a temporary directory holding the fixture as cmfdata.txt.
+// X0DNdata(85, 1 : Maximal := true) writes the N = 1 rows, one per degree 1
+// class of a maximal order, in a temporary directory holding the fixture as
+// cmfdata.txt. On an error, restore the directory and remove it, then re-raise.
 for sub in ["data/genera-tables", "data/quaternion-orders", "code/jacobian_decomp"] do
   System("mkdir -p " cat XRTmp cat sub);
 end for;
@@ -49,14 +55,6 @@ System(Sprintf("cp %o %ocode/jacobian_decomp/cmfdata.txt", XRFixture, XRTmp));
 pol := Split(Read("data/quaternion-orders/quaternion-maximal-orders-polarized.txt"), "\n");
 pol := [Split(l, "|") : l in pol[3..#pol]];   // after the header and types lines
 expected := {r[1] : r in pol | r[4] eq "1" and StringToInteger(r[2]) le 85};
-ChangeDirectory(XRTmp);
-_ := X0DNdata(85, 1 : verbose := false);
-L := Split(Read("data/genera-tables/SignatureTableX0DN_85_1.txt"), "\n");
-hdr := Split(L[1], "|");
-col := func<r, name | r[Index(hdr, name)]>;
-rows := [Split(l, "|") : l in L[3..#L]];
-TestAssert(#rows eq #expected and {col(r, "mu_label") : r in rows} eq expected,
-           Sprintf("X0DNdata(85, 1) writes one row per degree 1 class of D <= 85 (%o)", #expected));
 // genus from FuchsianGroup against Ogg's formula for maximal orders; JL asserts
 // sum mults * dims = genus.
 function Ogg(D)
@@ -64,19 +62,38 @@ function Ogg(D)
   return 1 + &*[p - 1 : p in P]/12 - &*[1 - KroneckerSymbol(-4, p) : p in P]/4
            - &*[1 - KroneckerSymbol(-3, p) : p in P]/3;
 end function;
-TestAssert(forall{r : r in rows | col(r, "level") eq "1" and col(r, "level_radical") eq "1"
-                   and StringToInteger(col(r, "genus")) eq Ogg(StringToInteger(col(r, "discB")))},
-           "N = 1 rows: level 1, level_radical 1, genus equal to Ogg's formula");
-TestAssertEq({col(r, "rank") : r in rows | col(r, "discB") eq "85"}, {"2"},
-             "rank column of 85.85.1.k is 2");
-TestAssertEq({<col(r, "gerbiness"), col(r, "aut_gerbiness"), col(r, "base_gerbiness")> : r in rows},
-             {<"1", "1", "2">}, "N = 1 rows have gerbiness 1 and base_gerbiness 2");
+try
+  ChangeDirectory(XRTmp);
+  // N = 1 needs Maximal := true, and Maximal := true needs NBound = 1.
+  err := XRError(func< | X0DNdata(85, 1 : verbose := false)>);
+  TestAssert("passMaximal:=true" in err, "X0DNdata(85, 1) without Maximal is refused");
+  err := XRError(func< | X0DNdata(85, 5 : verbose := false, Maximal := true)>);
+  TestAssert("needsNBound=1" in err, "X0DNdata(85, 5 : Maximal := true) is refused");
 
-// With NBound > 1 the maximal orders are left out: 6.30, 10.30, 15.30 only.
-_ := X0DNdata(15, 5 : verbose := false, DNBound := 30);
-L := Split(Read("data/genera-tables/SignatureTableX0DN_15_5.txt"), "\n");
-TestAssertEq({col(Split(l, "|"), "order_label") : l in L[3..#L]}, {"6.30", "10.30", "15.30"},
-             "X0DNdata(15, 5 : DNBound := 30) writes N = 2..5 only");
+  _ := X0DNdata(85, 1 : verbose := false, Maximal := true);
+  L := Split(Read("data/genera-tables/SignatureTableX0DN_85_1.txt"), "\n");
+  hdr := Split(L[1], "|");
+  col := func<r, name | r[Index(hdr, name)]>;
+  rows := [Split(l, "|") : l in L[3..#L]];
+  TestAssert(#rows eq #expected and {col(r, "mu_label") : r in rows} eq expected,
+             Sprintf("X0DNdata(85, 1 : Maximal := true) writes one row per degree 1 class of D <= 85 (%o)", #expected));
+  TestAssert(forall{r : r in rows | col(r, "level") eq "1" and col(r, "level_radical") eq "1"
+                     and StringToInteger(col(r, "genus")) eq Ogg(StringToInteger(col(r, "discB")))},
+             "N = 1 rows: level 1, level_radical 1, genus equal to Ogg's formula");
+  TestAssertEq({col(r, "rank") : r in rows | col(r, "discB") eq "85"}, {"2"},
+               "rank column of 85.85.1.k is 2");
+  TestAssertEq({<col(r, "gerbiness"), col(r, "aut_gerbiness"), col(r, "base_gerbiness")> : r in rows},
+               {<"1", "1", "2">}, "N = 1 rows have gerbiness 1 and base_gerbiness 2");
+
+  // By default the maximal orders are left out: 6.30, 10.30, 15.30 only.
+  _ := X0DNdata(15, 5 : verbose := false, DNBound := 30);
+  L := Split(Read("data/genera-tables/SignatureTableX0DN_15_5.txt"), "\n");
+  TestAssertEq({col(Split(l, "|"), "order_label") : l in L[3..#L]}, {"6.30", "10.30", "15.30"},
+               "X0DNdata(15, 5 : DNBound := 30) writes N = 2..5 only");
+catch e
+  ChangeDirectory(XRHere);
+  System("rm -rf " cat XRTmp);
+  error e;
+end try;
 ChangeDirectory(XRHere);
-
 System("rm -rf " cat XRTmp);
