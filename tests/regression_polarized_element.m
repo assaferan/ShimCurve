@@ -87,3 +87,17 @@ for c in [[10, 9, 90], [21, 4, 84]] do
                Sprintf("mu in O, mu^2 = -%o and mu normalizes O for D = %o, N = %o", c[3], c[1], c[2]));
   end if;
 end for;
+
+// Non-squarefree level with p | d: p = 3, e = 3 (D = 10, N = 27, d = 6) and
+// p = 2, e = 3 (D = 15, N = 8, d = 2), where mu = p^((e+1)/2) nu, nu in O_p^*.
+SetSeed(1);
+for c in [[10, 27, 6], [15, 8, 2]] do
+  D, N, del := Explode(c);
+  O := Order(MaximalOrder(QuaternionAlgebra(D)), N);
+  tr, mu := HasPolarizedElementOfDegree(O, del);
+  TestAssert(tr, Sprintf("Polarized element exists for %o", c));
+  if tr then
+    TestAssert(mu in O and Trace(mu) eq 0 and mu^2 + del*D*N eq 0 and PolNormalizes(O, mu),
+               Sprintf("mu in O pure, mu^2 = -del*D*N and mu normalizes O for %o", c));
+  end if;
+end for;

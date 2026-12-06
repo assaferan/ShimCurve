@@ -156,6 +156,7 @@ function sublattice_by_conditions(O, bas, conds)
   Ai := ChangeRing(den*A, Integers());
   Kr := KernelMatrix(VerticalJoin(Ai, ScalarMatrix(Integers(), Ncols(Ai), den)));
   H := HermiteForm(Submatrix(Kr, 1, 1, Nrows(Kr), #bas));
+  error if Rank(H) ne 3, "sublattice_by_conditions: expected a lattice of rank 3, got", Rank(H);
   return [&+[H[r][c]*bas[c] : c in [1..#bas]] : r in [1..Rank(H)]];
 end function;
 
@@ -178,6 +179,8 @@ function nonsqf_normalizing_lattice(O, L0, n, d)
     p, e := Explode(pe);
     if d mod p ne 0 then
       // mu O^# in O at p, i.e. mu in Diff_p; it exists locally.
+      // For even e the p^(e/2) O_p^* branch is omitted on purpose: Diff_p
+      // already gives a mu, and S need not be largest (see the docstring).
       Append(~conds, <p, dual>);
     elif IsEven(e) or not has_root_mod(0, n div p^(e+1), p^e) then
       return false, _;
