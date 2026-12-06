@@ -81,11 +81,9 @@ function embeds_at_level(O, t, nn)
   return forall{pe : pe in Factorization(M) | has_root_mod(t, nn, pe[1]^pe[2])};
 end function;
 
-// The element of reduced norm m in the lattice spanned by bas (inside B^0)
-// that is least for the majorant |a|x^2+|b|y^2+|ab|z^2 of the standard form,
-// ties broken on standard coordinates; its sign makes the first one positive.
-// Returns false if none has majorant at most maxnorm (0 means no limit).
-function least_element_of_norm(B, bas, m, maxnorm)
+// Data for listing x in the lattice spanned by bas (inside B^0) by the
+// majorant |a|x^2+|b|y^2+|ab|z^2 of the standard form of B.
+function norm_search_data(B, bas)
   a, b, _, toS := StandardForm(B);
   wt := [Rationals() | 1, Abs(a), Abs(b), Abs(a*b)];
   co := [Eltseq(toS(x)) : x in bas];
@@ -103,38 +101,69 @@ function least_element_of_norm(B, bas, m, maxnorm)
   S := Matrix(Rationals(), 2, 2, [G[r][c] - G[r][1]*G[1][c]/G[1][1] : r, c in [2,3]]);
   sd := Denominator(S);
   W := LatticeWithGram(ChangeRing(sd*S, Integers()));
-  // The majorant bounds |nrd| termwise, so a solution has majorant >= m.
-  // hi is a majorant bound scaled by dd; it doubles, the last pass at maxnorm.
-  hi := 2*dd*m;
-  while true do
-    if maxnorm ne 0 then hi := Min(hi, dd*maxnorm); end if;
-    sols := [];
-    // One of w and -w suffices: the solutions for -w are the negatives.
-    for w in [[0,0]] cat [Eltseq(pr[1]) : pr in ShortVectors(W, sd*hi)] do
-      y := w[1]*bas[2] + w[2]*bas[3];
-      bq := l[1]*w[1] + l[2]*w[2];
-      cq := Integers()!Norm(y) - m;
-      ok, sq := IsSquare(bq^2 - 4*A*cq);
-      if not ok then continue; end if;
-      for r in [-bq + sq, -bq - sq] do
-        if r mod (2*A) ne 0 then continue; end if;
-        v := Vector(Integers(), [r div (2*A)] cat w);
-        mj := (v*G, v);
-        if mj gt hi or IsZero(v) then continue; end if;
-        x := v[1]*bas[1] + y;
-        c := Eltseq(toS(x));
-        if c[Min([l : l in [1..4] | c[l] ne 0])] lt 0 then
-          x := -x; c := [-z : z in c];
-        end if;
-        Append(~sols, <mj, c, x>);
-      end for;
+  // nrd(w1*bas[2] + w2*bas[3]) = n[1]*w1^2 + n[2]*w1*w2 + n[3]*w2^2.
+  n := [Integers() | Norm(bas[2]), Trace(bas[2]*Conjugate(bas[3])), Norm(bas[3])];
+  return <bas, G, dd, A, l, W, sd, toS, n>;
+end function;
+
+// All x of reduced norm m with lo < majorant <= hi, one of each pair +-x,
+// signed so that the first nonzero standard coordinate is positive, sorted
+// by majorant and then by standard coordinates: tuples <majorant, coords, x>.
+// lo is -1 or the hi of the previous call, whose second return value
+// (the solutions found beyond its hi) is passed back as pending.
+function elements_of_norm(data, m, lo, hi, pending)
+  bas, G, dd, A, l, W, sd, toS, n := Explode(data);
+  // The projection of the majorant to w bounds it below, so only w projecting
+  // into (lo, hi] are new; one of w and -w suffices (-w gives the negatives).
+  E := lo lt 0 select [Integers() | 0, 0] else [Integers() | ];
+  lower := Max(1, Floor(sd*dd*lo) + 1);
+  upper := Floor(sd*dd*hi);
+  if lower le upper then E cat:= Eltseq(ShortVectorsMatrix(W, lower, upper)); end if;
+  sols := [s : s in pending | s[1] le hi];
+  later := [s : s in pending | s[1] gt hi];
+  // Integer arithmetic only: this loop sees every vector of W up to hi.
+  for i in [1..#E by 2] do
+    w1 := E[i]; w2 := E[i+1];
+    bq := l[1]*w1 + l[2]*w2;
+    dq := bq^2 - 4*A*(n[1]*w1^2 + n[2]*w1*w2 + n[3]*w2^2 - m);
+    if dq lt 0 then continue; end if;
+    ok, sq := IsSquare(dq);
+    if not ok then continue; end if;
+    // For w = 0 the two roots give x and -x: keep one.
+    for r in (w1 eq 0 and w2 eq 0) select {sq} else {-bq + sq, -bq - sq} do
+      if r mod (2*A) ne 0 then continue; end if;
+      v := Vector(Integers(), [r div (2*A), w1, w2]);
+      if IsZero(v) then continue; end if;
+      mj := (v*G, v)/dd;
+      x := v[1]*bas[1] + w1*bas[2] + w2*bas[3];
+      c := Eltseq(toS(x));
+      if c[Min([l : l in [1..4] | c[l] ne 0])] lt 0 then
+        x := -x; c := [-z : z in c];
+      end if;
+      if mj le hi then Append(~sols, <mj, c, x>); else Append(~later, <mj, c, x>); end if;
     end for;
-    if #sols gt 0 then
-      Sort(~sols, func<s1, s2 | s1[1] ne s2[1] select s1[1] - s2[1]
-                  else (s1[2] lt s2[2] select -1 else (s1[2] eq s2[2] select 0 else 1))>);
-      return true, sols[1][3];
-    end if;
-    if maxnorm ne 0 and hi ge dd*maxnorm then break; end if;
+  end for;
+  Sort(~sols, func<s1, s2 | s1[1] ne s2[1] select (s1[1] lt s2[1] select -1 else 1)
+              else (s1[2] lt s2[2] select -1 else (s1[2] eq s2[2] select 0 else 1))>);
+  return sols, later;
+end function;
+
+// The element of reduced norm m in the lattice spanned by bas (inside B^0)
+// that is least for the majorant, ties broken on standard coordinates; its
+// sign makes the first one positive. Returns false if none has majorant at
+// most maxnorm (0 means no limit).
+function least_element_of_norm(B, bas, m, maxnorm)
+  data := norm_search_data(B, bas);
+  // The majorant bounds |nrd| termwise, so a solution has majorant >= m.
+  lo := -1;
+  hi := 2*m;
+  pending := [];
+  while true do
+    if maxnorm ne 0 then hi := Min(hi, maxnorm); end if;
+    sols, pending := elements_of_norm(data, m, lo, hi, pending);
+    if #sols gt 0 then return true, sols[1][3]; end if;
+    if maxnorm ne 0 and hi ge maxnorm then break; end if;
+    lo := hi;
     hi := 2*hi;
   end while;
   return false, _;
@@ -192,26 +221,339 @@ function nonsqf_normalizing_lattice(O, L0, n, d)
   return true, sublattice_by_conditions(O, L0, conds);
 end function;
 
-intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt) -> BoolElt, AlgQuatElt
+///////////////////////////////////////////////////////////////////////////
+// Isomorphism classes of polarized orders (O, +-mu) of a given degree.
+// Here O is an Eichler order of squarefree level N in an indefinite division
+// algebra B of discriminant D. Then mu normalizes O iff mu = deg*nu with nu
+// in O pure of reduced norm m = DN/deg, and the classes are the orbits of
+// N_{B^x}(O) acting on +-nu by conjugation.
+///////////////////////////////////////////////////////////////////////////
+
+POLARIZED_CLASS_RF := recformat< k : RngIntElt, deg : RngIntElt, nu, mu,
+  disc_S : RngIntElt, Q : SeqEnum, g : SeqEnum, is_twisting : BoolElt,
+  num_pollack : RngIntElt, aut_size : RngIntElt, aut_norms : SetEnum >;
+
+declare attributes AlgQuatOrd: polarized_classes;
+
+// Z-basis of {x in O : f(x) = 0} for a Q-linear f: B -> B.
+function pc_kernel(O, f)
+  B := QuaternionAlgebra(O);
+  bas := [B!b : b in Basis(O)];
+  M := Matrix(Rationals(), [Eltseq(f(b)) : b in bas]);
+  d := LCM([Denominator(x) : x in Eltseq(M)]);
+  K := KernelMatrix(ChangeRing(d*M, Integers()));
+  return [&+[K[r][c]*bas[c] : c in [1..4]] : r in [1..Nrows(K)]];
+end function;
+
+// x O x^-1 is an order of the same discriminant, so inclusion is equality.
+function pc_normalizes(O, x)
+  B := QuaternionAlgebra(O);
+  xi := x^-1;
+  return forall{b : b in Basis(O) | x*(B!b)*xi in O};
+end function;
+
+// The x in O, up to sign, with nu1*x = eps*x*nu2 and |nrd x| <= bnd. They form
+// a rank 2 lattice (nu1, eps*nu2 are conjugate in B) on which nrd is definite.
+function pc_transporters(O, nu1, nu2, eps, bnd)
+  K := pc_kernel(O, func<x | nu1*x - eps*x*nu2>);
+  assert #K eq 2;
+  a := Integers()!Norm(K[1]); c := Integers()!Norm(K[2]);
+  b := Integers()!Trace(K[1]*Conjugate(K[2]));
+  s := Sign(a);
+  G := Matrix(Integers(), 2, 2, [2*s*a, s*b, s*b, 2*s*c]);
+  return [Eltseq(sv[1])[1]*K[1] + Eltseq(sv[1])[2]*K[2]
+          : sv in ShortVectors(LatticeWithGram(G), 2*bnd)];
+end function;
+
+// The primitive elements of O normalizing O have |nrd| dividing DN, so these
+// are all the g in N(O) up to Q^x with g^-1 nu1 g = eps*nu2.
+function pc_normalizing_transporters(O, nu1, nu2, eps, DN)
+  return [x : x in pc_transporters(O, nu1, nu2, eps, DN)
+          | DN mod (Integers()!Abs(Norm(x))) eq 0 and pc_normalizes(O, x)];
+end function;
+
+// Is +-nu2 conjugate to +-nu1 under N_{B^x}(O)?
+function pc_normalizer_conjugate(O, nu1, nu2, DN)
+  return exists{eps : eps in [1, -1]
+                | #pc_normalizing_transporters(O, nu1, nu2, eps, DN) gt 0};
+end function;
+
+// Aut_{+-nu}(O) = {g in N(O)/Q^x : g nu g^-1 = +-nu}: its size, its image in
+// W = N(O)/Q^x O^x as the set of |nrd g|, and whether some g anticommutes.
+function pc_aut_data(O, nu, DN)
+  com := pc_normalizing_transporters(O, nu, nu, 1, DN);
+  anti := pc_normalizing_transporters(O, nu, nu, -1, DN);
+  return #com + #anti, {Integers() | Abs(Norm(x)) : x in com cat anti}, #anti gt 0;
+end function;
+
+// The SL2-reduced form of [a,b,c] or of [a,-b,c], whichever is less: a
+// GL2(Z)-reduction of the binary form.
+function pc_gl2_reduced(a, b, c)
+  F := BinaryQuadraticForms(b^2 - 4*a*c);
+  s1 := Eltseq(ReducedForm(F![a, b, c]));
+  s2 := Eltseq(ReducedForm(F![a, -b, c]));
+  return s1 le s2 select s1 else s2;
+end function;
+
+// The invariant <disc S, Q, g> of +-nu, constant on N(O)-classes:
+// S = O meet Q(nu); Q = -nrd on O_- = {x in O : x nu = -nu x}, GL2-reduced;
+// g = 2s+t for the (s,t) with (1 + s*u + t*v)/2 in O, (u,v) a basis of O_-
+// with Gram matrix Q, least over such bases, and g = 0 if there is none.
+function pc_invariant(O, nu, m)
+  B := QuaternionAlgebra(O);
+  dS := (m mod 4 eq 3 and (1 + nu)/2 in O) select -m else -4*m;
+  K := pc_kernel(O, func<x | x*nu + nu*x>);
+  assert #K eq 2;
+  a := -Integers()!Norm(K[1]); c := -Integers()!Norm(K[2]);
+  b := -Integers()!Trace(K[1]*Conjugate(K[2]));
+  red := pc_gl2_reduced(a, b, c);
+  // q(w) = -nrd(w[1]*K[1] + w[2]*K[2]) and its polar form.
+  q := func<w | a*w[1]^2 + b*w[1]*w[2] + c*w[2]^2>;
+  bl := func<w1, w2 | 2*a*w1[1]*w2[1] + b*(w1[1]*w2[2] + w1[2]*w2[1]) + 2*c*w1[2]*w2[2]>;
+  G := Matrix(Integers(), 2, 2, [2*a, b, b, 2*c]);
+  svs := [Eltseq(sv[1]) : sv in ShortVectors(LatticeWithGram(G), 2*red[3])];
+  svs cat:= [[-w[1], -w[2]] : w in svs];
+  g := -1;
+  for wu in svs, wv in svs do
+    if q(wu) ne red[1] or q(wv) ne red[3] or Abs(wu[1]*wv[2] - wu[2]*wv[1]) ne 1
+       or Abs(bl(wu, wv)) ne Abs(red[2]) then continue; end if;
+    u := wu[1]*K[1] + wu[2]*K[2]; v := wv[1]*K[1] + wv[2]*K[2];
+    bits := [2*s + t : s, t in [0, 1] | (1 + s*u + t*v)/2 in O];
+    assert #bits le 1;
+    gb := #bits eq 0 select 0 else bits[1];
+    g := g lt 0 select gb else Min(g, gb);
+  end for;
+  assert g ge 0;
+  return <dS, red, g>;
+end function;
+
+// The Eichler symbol (S/p) of the order S of discriminant dS: 1 when p
+// divides the conductor of S, the Kronecker symbol of the field otherwise.
+function pc_eichler_symbol(dS, p)
+  dK := FundamentalDiscriminant(dS);
+  if (dS div dK) mod p eq 0 then return 1; end if;
+  return KroneckerSymbol(dK, p);
+end function;
+
+// Eichler's number of O^x-classes of optimal embeddings S -> O.
+function pc_embedding_number(dS, D, N)
+  h := ClassNumber(BinaryQuadraticForms(dS));
+  return h * &*[Integers() | 1 - pc_eichler_symbol(dS, p) : p in PrimeDivisors(D)]
+           * &*[Integers() | 1 + pc_eichler_symbol(dS, p) : p in PrimeDivisors(N)];
+end function;
+
+// Order on classes: |disc S| ascending, then Q, then g.
+function pc_key_cmp(k1, k2)
+  if k1[1] ne k2[1] then return Abs(k1[1]) - Abs(k2[1]); end if;
+  if k1[2] ne k2[2] then return k1[2] lt k2[2] select -1 else 1; end if;
+  return k1[3] - k2[3];
+end function;
+
+function pc_in_scope(O)
+  B := QuaternionAlgebra(O);
+  D := Discriminant(B);
+  return D gt 1 and not IsDefinite(B) and IsEichler(O)
+         and IsSquarefree(Discriminant(O));
+end function;
+
+// The discriminants of S = O meet Q(nu) for nu pure of reduced norm m, by
+// increasing |disc S| (m is squarefree, so S is Z[nu] or the maximal order).
+function pc_discs(m)
+  return (m mod 4 eq 3) select [-m, -4*m] else [-4*m];
+end function;
+
+// The default SearchBound, a real limit: the largest representative majorant
+// over disc(O)^3 grows with disc(O) (0.25 to 5.9 across 100-wide bands below
+// 1000, 5.9 at 791.791.1.14), so it may stop a correct search well past 1000.
+function pc_default_bound(DN)
+  return 2^6*DN^3;
+end function;
+
+// The classes of +-nu, nu in O pure of reduced norm m = DN/deg with disc S =
+// dS, as tuples <invariant, nu, aut size, aut norms, twisting, num_pollack>.
+// nu is listed by majorant up to bound until the classes hold Eichler's
+// count for dS (plus excess, for testing the guard) of O^x-classes of +-nu.
+function pc_classes_of_disc(O, deg, dS, bound, excess)
+  B := QuaternionAlgebra(O);
+  D := Discriminant(B);
+  DN := Discriminant(O);
+  m := DN div deg;
+  if not assigned O`polarized_classes then
+    O`polarized_classes := AssociativeArray();
+  end if;
+  cache := bound eq pc_default_bound(DN) and excess eq 0;
+  if cache and IsDefined(O`polarized_classes, [deg, dS]) then
+    return O`polarized_classes[[deg, dS]];
+  end if;
+  // O^x-classes of nu, one per optimal embedding of S into O; nu and -nu are
+  // never O^x-conjugate, so T counts the O^x-classes of +-nu.
+  T2 := pc_embedding_number(dS, D, DN div D);
+  assert IsEven(T2);
+  T := T2 div 2 + excess;
+  found := [];
+  bO := [B!b : b in Basis(O)];
+  K0 := KernelMatrix(Matrix(Integers(), 4, 1, [Integers()!Trace(y) : y in bO]));
+  bas := [&+[K0[i][j]*bO[j] : j in [1..4]] : i in [1..3]];
+  // For dS = -m, nu = 2w - 1 with w in O of trace 1: the elements of norm m
+  // in Z*(2*w0 - 1) + 2*O^0 (in its even coset nrd is 0 mod 4).
+  odd := dS eq -m;
+  if odd and exists(w0){y : y in bO | IsOdd(Integers()!Trace(y))} then
+    w0 := w0 - (Integers()!Trace(w0) - 1) div 2;
+    H := HermiteForm(Matrix(Integers(), [Eltseq(O!(2*w0 - 1))] cat [Eltseq(O!(2*x)) : x in bas]));
+    bas := [&+[H[i][j]*bO[j] : j in [1..4]] : i in [1..3]];
+  elif odd then
+    assert T2 eq 0;
+    return [];
+  end if;
+  total := 0;
+  if T gt 0 then
+    data := norm_search_data(B, bas);
+    r := #PrimeDivisors(DN);
+    lo := -1;
+    hi := 2*m;
+    pending := [];
+    while total lt T do
+      // The search terminates with a correct count, but may need more than
+      // bound: then it errs rather than return fewer classes.
+      if lo ge bound then
+        error Sprintf("PolarizedOrderClasses: the search reached majorant %o (SearchBound) having found %o of Eichler's count of %o O^x-classes of +-mu of degree %o with disc S = %o; raise SearchBound",
+                      bound, total, T, deg, dS);
+      end if;
+      hi := Min(hi, bound);
+      // A class is entered at its first element in this order, its least.
+      sols, pending := elements_of_norm(data, m, lo, hi, pending);
+      for s in sols do
+        nu := s[3];
+        if not odd and m mod 4 eq 3 and (1 + nu)/2 in O then continue; end if;
+        inv := pc_invariant(O, nu, m);
+        assert inv[1] eq dS;
+        if exists{c : c in found | c[1] eq inv and pc_normalizer_conjugate(O, c[2], nu, DN)} then
+          continue;
+        end if;
+        size, norms, tw := pc_aut_data(O, nu, DN);
+        // Orbit-stabilizer: W permutes the O^x-classes of +-nu in this class.
+        npol := 2^r div #norms;
+        Append(~found, <inv, nu, size, norms, tw, npol>);
+        total +:= npol;
+        if total ge T then break; end if;
+      end for;
+      lo := hi;
+      hi := 2*hi;
+    end while;
+  end if;
+  if total ne T then
+    error "PolarizedOrderClasses: polarized order classes exceed Eichler's count";
+  end if;
+  Sort(~found, func<c1, c2 | pc_key_cmp(c1[1], c2[1])>);
+  if cache then O`polarized_classes[[deg, dS]] := found; end if;
+  return found;
+end function;
+
+intrinsic PolarizedOrderClasses(O::AlgQuatOrd, deg::RngIntElt : SearchBound := 0, CountExcess := 0) -> SeqEnum[Rec]
+{The isomorphism classes of polarized orders (O, +-mu) of degree deg, i.e. the
+ N_(B^x)(O)-conjugacy classes of +-mu with mu in O, mu^2 = -deg*disc(O) and
+ mu normalizing O. O must be a maximal order or an Eichler order of squarefree
+ level in an indefinite division algebra over Q: then mu = deg*nu with nu in O
+ pure of reduced norm m = disc(O)/deg, which fails at non-squarefree level.
+ Each class is a record with fields k (its index), deg, nu, mu = deg*nu,
+ disc_S (of S = O meet Q(nu)), Q (the GL2-reduced form -nrd on the elements
+ of O anticommuting with nu), g (as in the label documentation: [] or [s,t]),
+ is_twisting, num_pollack (the number of O^x-classes of +-mu it contains),
+ aut_size and aut_norms (the size of Aut_(+-mu)(O) and its image in
+ N(O)/Q^x O^x as the set of |nrd|). Classes are sorted by |disc_S|, then Q,
+ then g; this order and the representative nu (the least element of the class
+ for the majorant of StandardForm(B), then standard coordinates, with its
+ first nonzero coordinate positive) do not depend on the basis of O. For each
+ disc_S the search stops when the classes found contain Eichler's count of
+ optimal embeddings, which certifies that none is missing; it is an error if
+ two classes have the same (disc_S, Q, g), or if the count is not met up to
+ majorant SearchBound (0 means 2^6*disc(O)^3, about 10 times past the
+ largest representative for disc(O) < 1000; it is a real limit, which may stop
+ a correct search for disc(O) well above 1000: raise it then). CountExcess,
+ for testing the bound only, is added to each count.}
+  require deg ge 1: "deg must be positive";
+  require pc_in_scope(O):
+    "O must be a maximal or Eichler order of squarefree level in an indefinite division algebra";
+  require SearchBound ge 0 and CountExcess ge 0: "SearchBound and CountExcess must be nonnegative";
+  DN := Discriminant(O);
+  if DN mod deg ne 0 then return []; end if;
+  bound := SearchBound eq 0 select pc_default_bound(DN) else SearchBound;
+  found := &cat[pc_classes_of_disc(O, deg, dS, bound, CountExcess) : dS in pc_discs(DN div deg)];
+  for i in [2..#found] do
+    require pc_key_cmp(found[i-1][1], found[i][1]) ne 0:
+      "two classes of polarized orders have the same invariant (disc_S, Q, g)";
+  end for;
+  res := [];
+  for i in [1..#found] do
+    c := found[i];
+    g := c[1][3] eq 0 select [Integers() | ] else [c[1][3] div 2, c[1][3] mod 2];
+    Append(~res, rec< POLARIZED_CLASS_RF | k := i, deg := deg, nu := c[2], mu := deg*c[2],
+      disc_S := c[1][1], Q := c[1][2], g := g, is_twisting := c[5],
+      num_pollack := c[6], aut_size := c[3], aut_norms := c[4] >);
+  end for;
+  return res;
+end intrinsic;
+
+intrinsic PolarizedOrderClass(O::AlgQuatOrd, mu::AlgQuatElt) -> Rec
+{The class (a record as returned by PolarizedOrderClasses) of the polarized
+ order (O, +-mu), for O as in PolarizedOrderClasses and mu in O normalizing O
+ with mu^2 = -deg*disc(O).}
+  require pc_in_scope(O):
+    "O must be a maximal or Eichler order of squarefree level in an indefinite division algebra";
+  DN := Discriminant(O);
+  ok, n := IsScalar(mu^2);
+  require ok and n lt 0 and IsIntegral(-n/DN): "mu^2 must be -deg*disc(O)";
+  deg := Integers()!(-n/DN);
+  nu := mu/deg;
+  require nu in O and pc_normalizes(O, mu): "mu must normalize O";
+  inv := pc_invariant(O, nu, DN div deg);
+  for c in PolarizedOrderClasses(O, deg) do
+    if <c`disc_S, c`Q, #c`g eq 0 select 0 else 2*c`g[1] + c`g[2]> eq inv
+       and pc_normalizer_conjugate(O, c`nu, nu, DN) then
+      return c;
+    end if;
+  end for;
+  error "mu lies in no class of polarized orders: Eichler's count is wrong";
+end intrinsic;
+
+intrinsic PolarizedOrderClass(O::AlgQuatOrd, mu::AlgQuatOrdElt) -> Rec
+{As PolarizedOrderClass(O, mu) for mu in B.}
+  return PolarizedOrderClass(O, QuaternionAlgebra(O)!mu);
+end intrinsic;
+
+intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt : SearchBound := 0) -> BoolElt, AlgQuatElt
   {return an element mu of O such that mu^2 + d*disc(O) = 0 if it exists.
   For a fixed presentation of B (the majorant comes from StandardForm(B)),
   the answer depends only on O as a lattice. The mu returned normalizes O.
-  B is assumed indefinite. On an Eichler order of squarefree level (or a
-  maximal order), mu = d*nu with nu in O (every normalizing mu has this
-  form), mu has the largest S = O meet Q(mu) among them, then the least
-  majorant on the trace zero part. On any Eichler order, false means that
-  no such mu exists. On an Eichler order of non-squarefree level, only the
+  B is assumed indefinite. On a maximal or Eichler order of squarefree level
+  in an indefinite division algebra, mu is the representative of class k = 1
+  of PolarizedOrderClasses(O, d): mu = d*nu with nu in O (every normalizing
+  mu has this form), mu has the largest S = O meet Q(mu), and false means no
+  such mu exists; only the classes with that S are listed, and SearchBound
+  is passed to their search (an error asks to raise it). On an Eichler order
+  of non-squarefree level, false also means that no such mu exists: only the
   least-majorant nu of each candidate is tested, and if none normalizes O,
   mu is the least-majorant element of norm d*disc(O) in a sublattice of O
   all of whose such elements normalize O; the S returned need not be the
   largest. On a non-Eichler order candidates not normalizing O are skipped
   and each search is capped, so false may mean only "not found".}
   assert IsSquarefree(d);
+  require SearchBound ge 0: "SearchBound must be nonnegative";
   disc := Discriminant(O);
   B := QuaternionAlgebra(O);
   n := d*disc;
   Rx<x> := PolynomialRing(Rationals());
   if not IsSplittingField(NumberField(x^2 + n), B) then
+    return false, _;
+  end if;
+  if pc_in_scope(O) then
+    // Class 1 has the least |disc S| that has a class: list only that one.
+    if disc mod d ne 0 then return false, _; end if;
+    for dS in pc_discs(disc div d) do
+      bound := SearchBound eq 0 select pc_default_bound(disc) else SearchBound;
+      found := pc_classes_of_disc(O, d, dS, bound, 0);
+      if #found gt 0 then return true, d*found[1][2]; end if;
+    end for;
     return false, _;
   end if;
   // Over an Eichler order local embeddability implies global (Eichler), so

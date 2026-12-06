@@ -266,13 +266,16 @@ function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4,
     s`discB := Discriminant(Algebra(O));
     if IsMaximal(O) then 
 	s`order_label := Sprintf("%o", s`discO);
-    elif IsEichler(O) then
+    elif IsEichler(O) and IsSquarefree(s`discO) then
 	s`order_label := Sprintf("%o.%o", s`discB, s`discO);
     else
-	Error("Not implemented for non-Eichler orders at the moment");
+	// mu_label needs the classes of PolarizedOrderClasses, which are defined
+	// for maximal orders and Eichler orders of squarefree level only.
+	Error("Not implemented for orders other than maximal and Eichler of squarefree level");
     end if;
     s`deg_mu := Integers()!Norm(mu) div Discriminant(O);
-    s`mu_label := Sprintf("%o.%o", s`order_label, s`deg_mu);
+    // discB.discO.deg.k, k the class of (O, +-mu) among those of degree deg_mu.
+    s`mu_label := LMFDBLabel(O, mu);
     // gerbiness = #(S^x/+-1), S = O meet Q(mu), exceeds 1 only for Q(i) or
     // Q(sqrt-3). On an Eichler order (non-Eichler ones raised above) of level
     // N with D > 1, degree 1 means mu^2 = -DN, gcd(D,N) = 1 and D a product of
@@ -330,8 +333,14 @@ procedure updateLabels(~subs, G)
 end procedure;
 
 intrinsic GenerateDataForGerbiestSurjectiveH(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt) -> SeqEnum[Rec]
-{Returns a list of records, each representing a line to be added to the database gps_shimura_test.}
+{Returns a list of records, each representing a line to be added to the database gps_shimura_test.
+ O must be a maximal order or an Eichler order of squarefree level in an
+ indefinite division algebra: the mu_label discB.discO.deg.k is the class of
+ (O, +-mu) in PolarizedOrderClasses.}
 
+   B := QuaternionAlgebra(O);
+   require Discriminant(B) gt 1 and not IsDefinite(B) and IsEichler(O) and IsSquarefree(Discriminant(O)):
+     "O must be a maximal order or an Eichler order of squarefree level in an indefinite division algebra (mu_label is undefined otherwise)";
    level := N;
    if N le 2 then
        N := 3*N;

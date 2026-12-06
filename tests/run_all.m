@@ -16,12 +16,20 @@ print "Running tests/regression_polarized_element.m";
 load "tests/regression_polarized_element.m";
 
 print "";
-print "Running tests/regression_gerbiness.m";
-load "tests/regression_gerbiness.m";
+print "Running tests/regression_polarized_classes.m";
+load "tests/regression_polarized_classes.m";
 
 print "";
 print "Running tests/regression_aut_mu_O.m";
 load "tests/regression_aut_mu_O.m";
+
+print "";
+print "Running tests/regression_gerbiness.m";
+load "tests/regression_gerbiness.m";
+
+print "";
+print "Running tests/regression_polarized_writers.m";
+load "tests/regression_polarized_writers.m";
 
 print "";
 print "Running tests/data_roundtrip.m";

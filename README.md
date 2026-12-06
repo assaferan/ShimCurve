@@ -62,14 +62,20 @@ Time: 330.940
 Time: 1955.990
 6 6
 
-This code generates the tables in ```data/genera-tables```, which in turn form the table ```gps_shimura_test```. 
+This code generates the tables in ```data/genera-tables```, which in turn form the table ```gps_shimura_test```. The labels of the subgroups (and with them generators, Glabel, psl2label, ram_data_elts, fuchsian_index, nu2, autmuO_norms, is_split and scalar_label) depend on Magma's random state, so the shipped files were written with the seed fixed, one Magma session per file, from the root of the repository:
+```
+for deg in 1 2 6; do for N in 1 2 3 4 6; do
+  magma -S 1 deg:=$deg N:=$N data/genera-tables/generate.m < /dev/null
+done; done
+```
+(Magma V2.30-1; two such runs gave byte-identical files.)
 
 We also ran
 ```
 EnumerateO(1000 : Write:=true);
-EnumerateOmu(1000 : Write:=true);
+EnumerateOmu(1000 : write:=true);
 ```
-to generate the tables in ```data/quaternion-orders```, which in turn form the tables ```quaternion_orders``` and ```quaternion_orders_polarized```.
+(and ```EnumerateOmuTxt(1000 : write:=true)``` for the two ```.txt``` files; rows are the isomorphism classes of polarized orders of each degree, for maximal orders and Eichler orders of squarefree level, built from the stored bases in ```quaternion-orders.txt```) to generate the tables in ```data/quaternion-orders```, which in turn form the tables ```quaternion_orders``` and ```quaternion_orders_polarized```.
 
 # Types
 
@@ -106,8 +112,12 @@ true
 ## Main Intrinsics
 
 ```
-intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt) -> BoolElt, AlgQuatElt 
+intrinsic HasPolarizedElementOfDegree(O::AlgQuatOrd,d::RngIntElt : SearchBound := 0) -> BoolElt, AlgQuatElt
   {return an element mu of O such that mu^2 + d*disc(O) = 0 if it exists.}
+
+intrinsic PolarizedOrderClasses(O::AlgQuatOrd, deg::RngIntElt : SearchBound := 0, CountExcess := 0) -> SeqEnum[Rec]
+  {the isomorphism classes of polarized orders (O, +-mu) of degree deg, for O maximal or Eichler of
+   squarefree level; the class k has the label discB.discO.deg.k (6.6.2.1, 6.30.1.1)}
 
 intrinsic IsTwisting(O::AlgQuatOrd,mu::AlgQuatElt) -> BoolElt
   {(O,mu) is twisting (of degree del = -mu^2/disc(O)) if there exists chi in O and N_Bx(O)
