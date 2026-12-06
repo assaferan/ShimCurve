@@ -1,15 +1,7 @@
-// Writes data/genera-tables/genera-D<order>-deg<deg>-k<k>-N<N>.m, <order>
-// the order label: discB for a maximal order (6), discB.discO for an Eichler
-// order (6.30), with its basis from quaternion-orders.txt, and k the class of
-// (O, +-mu) in PolarizedOrderClasses. Run from the root of the repository,
-// one Magma session per file, with the seed fixed:
+// Writes data/genera-tables/genera-D<order>-deg<deg>-k<k>-N<N>.m for class k of
+// PolarizedOrderClasses(O, deg). Run from the repository root, one session per
+// file, with the seed fixed (README.md, "Data for LMFDB", has the details):
 //   magma -S 1 D:=6.30 deg:=1 k:=1 N:=4 data/genera-tables/generate.m < /dev/null
-// D defaults to 6 and k to 1; k ranges over 1..#PolarizedOrderClasses(O, deg),
-// and mu is the representative of class k (for k = 1 the one that
-// HasPolarizedElementOfDegree returns, the same element); k past the last
-// class is an error. The labels of the subgroups depend on the random state,
-// so a session without -S 1, or one running several files, gives other,
-// equally valid rows (even with SetSeed(1) before each file).
 AttachSpec("spec");
 if not assigned D then D := "6"; end if;
 lab := [StringToInteger(x) : x in Split(D, ".")];

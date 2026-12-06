@@ -20,13 +20,13 @@ The tables in ```data/genera-tables``` form the table ```gps_shimura_test``` (``
 - every maximal order with $D < 100$: 400 files for $k = 1$, 74304 rows (2198 of them for $D = 6$), and 250 for $k \ge 2$, 37760 rows;
 - the Eichler orders 6.30, 6.42, 10.30, 14.42, 15.30, 21.42 and 22.66: 140 files for $k = 1$, 22373 rows, and 15 for $k \ge 2$, 6859 rows.
 
-Every class $k$ of ```PolarizedOrderClasses(O, deg)``` is tabulated. A file for $k \ge 2$ is for the representative $\mu$ of class $k$; a file for $k = 1$ is for the $\mu$ that ```HasPolarizedElementOfDegree``` returns, which is the representative of class 1. Of the 108 (order, degree) pairs, 38 have more than one class: four classes for 87.1, 93.3 and 95.1 (label D.deg), three for 35.1, 51.1, 57.3, 65.1, 74.1, 77.7, 85.5, 86.1 and 91.1, two for 23 more maximal pairs and for the Eichler orders 14.42 in degree 3, 15.30 in degree 2 and 21.42 in degree 6.
+Every class $k$ of ```PolarizedOrderClasses(O, deg)``` is tabulated. A file for $k \ge 2$ is for the representative $\mu$ of class $k$; a file for $k = 1$ is for the $\mu$ that ```HasPolarizedElementOfDegree``` returns, which is the representative of class 1. Of the 108 (order, degree) pairs, 38 have more than one class. For maximal orders, written D.deg here (87.1 is $D = 87$ in degree 1), there are four classes for 87.1, 93.3 and 95.1, three for 35.1, 51.1, 57.3, 65.1, 74.1, 77.7, 85.5, 86.1 and 91.1, and two for 23 more pairs. For Eichler orders, named by their order label discB.discO, there are two classes for 14.42 in degree 3, for 15.30 in degree 2 and for 21.42 in degree 6.
 
 The labels of the subgroups (and with them generators, Glabel, psl2label, ram_data_elts, fuchsian_index, nu2, autmuO_norms, is_split and scalar_label) depend on Magma's random state, so the files were written with the seed fixed, one Magma session per file, from the root of the repository:
 ```
 magma -S 1 D:=<order> deg:=<deg> k:=<k> N:=<N> data/genera-tables/generate.m < /dev/null
 ```
-for instance
+where ```D``` defaults to 6 and ```k``` to 1, and a ```k``` past ```#PolarizedOrderClasses(O, deg)``` is an error; for instance
 ```
 for deg in 1 2 6; do for N in 1 2 3 4 6; do
   magma -S 1 D:=6 deg:=$deg k:=1 N:=$N data/genera-tables/generate.m < /dev/null
