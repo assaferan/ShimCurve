@@ -11,6 +11,10 @@ print "Running tests/regression_enumerateH_small.m";
 load "tests/regression_enumerateH_small.m";
 
 print "";
+print "Running tests/regression_polarized_element.m";
+load "tests/regression_polarized_element.m";
+
+print "";
 print "Running tests/regression_gerbiness.m";
 load "tests/regression_gerbiness.m";
 
