@@ -62,6 +62,8 @@ intrinsic Aut(O::AlgQuatOrd,mu::AlgQuatElt) -> Map
     grp_map:=map< Cn -> BxmodQx | elts >;
   end if;
 
+  // grp_map is injective by construction, as asserted below. The map that is
+  // not injective in degree > 1 is f: Aut_(+-mu)(O) -> Aut(X); see AutGerbiness.
   image := [e[2] : e in elts];
   assert MapIsHomomorphism(grp_map : injective:=true);
   return grp_map, image;
@@ -73,4 +75,34 @@ intrinsic Aut(O::AlgQuatOrd,mu::AlgQuatOrdElt) -> Any
   is Autmu(O)}
   B:=QuaternionAlgebra(O);
   return Aut(O,B!mu);
+end intrinsic;
+
+intrinsic AutGerbiness(O::AlgQuatOrd, mu::AlgQuatElt) -> RngIntElt, AlgQuatElt
+  {Return the gerbiness of (O, mu), O in a division algebra: the size of the
+  kernel of f: Aut_(+-mu)(O) -> Aut(X), where X is the coarse Shimura curve of
+  O, and a unit u of O whose class generates it. The kernel is the image in
+  Aut_(+-mu)(O) of the kernel K of O^x semidirect Aut_(+-mu)(O) -> N_(B^x)(O)/Q^x;
+  it is S^x/<-1> for S = O meet Q(mu), of size 1, 2 or 3, and #K is twice it.}
+  B := QuaternionAlgebra(O);
+  // The argument below needs a division algebra. In B = (-1,1) = M_2(Q) with
+  // O maximal and mu = i, the unit j anticommutes with mu, so ker(f) > 2.
+  require Discriminant(B) gt 1 : "B must be a division algebra";
+  tr, eta := IsScalar(mu^2);
+  require tr and eta lt 0 : "mu must satisfy mu^2 = -n with n > 0";
+  // An element of Aut_(+-mu)(O) anticommuting with mu has positive square, so
+  // it is never a rational multiple of a unit; only S^x contributes.
+  sq, c := SquarefreeFactorization(Integers()!(-eta));
+  if sq eq 1 then
+    u := B!mu / c;               // u^2 = -1
+    if u in O then return 2, u; end if;
+  elif sq eq 3 then
+    u := (1 + B!mu / c) / 2;     // primitive 6th root of unity
+    if u in O then return 3, u; end if;
+  end if;
+  return 1, B!1;
+end intrinsic;
+
+intrinsic AutGerbiness(O::AlgQuatOrd, mu::AlgQuatOrdElt) -> RngIntElt, AlgQuatElt
+  {Same as AutGerbiness(O, B!mu).}
+  return AutGerbiness(O, QuaternionAlgebra(O)!mu);
 end intrinsic;
