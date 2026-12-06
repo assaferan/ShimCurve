@@ -3,6 +3,10 @@ load "tests/test_helpers.m";
 
 TestReset();
 print "";
+print "Running tests/selftest_helpers.m";
+load "tests/selftest_helpers.m";
+
+print "";
 print "Running tests/smoke_intrinsics.m";
 load "tests/smoke_intrinsics.m";
 
@@ -27,7 +31,8 @@ print "Running tests/data_roundtrip.m";
 load "tests/data_roundtrip.m";
 
 print "";
-printf "Quick test run complete: %o failure(s), %o skip(s)\n", TestFailureCount(), TestSkipCount();
+printf "Quick test run complete: %o pass(es), %o failure(s), %o skip(s)\n",
+  TestPassCount(), TestFailureCount(), TestSkipCount();
 
 if TestFailureCount() gt 0 then
   error Sprintf("ShimCurve quick tests failed with %o failure(s).", TestFailureCount());

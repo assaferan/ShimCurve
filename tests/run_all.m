@@ -4,6 +4,10 @@ load "tests/test_helpers.m";
 
 TestReset();
 print "";
+print "Running tests/selftest_helpers.m";
+load "tests/selftest_helpers.m";
+
+print "";
 print "Running tests/smoke_intrinsics.m";
 load "tests/smoke_intrinsics.m";
 
@@ -32,7 +36,8 @@ print "Running tests/regression_mod2_image.m";
 load "tests/regression_mod2_image.m";
 
 print "";
-printf "Test run complete: %o failure(s), %o skip(s)\n", TestFailureCount(), TestSkipCount();
+printf "Test run complete: %o pass(es), %o failure(s), %o skip(s)\n",
+  TestPassCount(), TestFailureCount(), TestSkipCount();
 
 if TestFailureCount() gt 0 then
   error Sprintf("ShimCurve tests failed with %o failure(s).", TestFailureCount());
