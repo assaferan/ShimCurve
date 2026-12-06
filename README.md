@@ -46,7 +46,7 @@ The tables ```data/genera-tables/SignatureTableX0DN_400_400.txt``` (maximal and 
 X0DNdata(400, 400);
 X0DNdata(1000, 1);
 ```
-(about 115 s together, 38 s and 76 s, measured on one Apple Silicon Mac). ```X0DNdata``` writes N = 1..NBound (N = 1 is the maximal order), so NBound = 1 gives exactly the maximal orders. It refuses to resume a file with another header or with old mu_labels: move such a file aside first. It reads the Jacquet-Langlands decomposition of the Jacobian from ```code/jacobian_decomp/cmfdata.txt```, which is not in the repository. Build it with
+(about 114 s together, 38 s and 76 s, measured on one Apple Silicon Mac). ```X0DNdata``` writes N = 1..NBound (N = 1 is the maximal order), so NBound = 1 gives exactly the maximal orders. It refuses to resume a file with another header or with old mu_labels: move such a file aside first. It reads the Jacquet-Langlands decomposition of the Jacobian from ```code/jacobian_decomp/cmfdata.txt```, which is not in the repository. Build it with
 ```
 pip install psycopg2-binary
 python3 code/jacobian_decomp/make_cmfdata.py
