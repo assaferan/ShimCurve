@@ -16,6 +16,15 @@ function getDeterminantImage(H, O, Ahom)
     return sub<GL(1, Integers(N)) | [[[Norm(x)]] : x in ONparts]>;
 end function;
 
+// G1: the kernel of the reduced-norm determinant G -> (Z/N)^x, (a, x) -> nrd(x),
+// the analogue of SL2 (decision D4). A homomorphism, since Aut(O,mu) acts on
+// O/N by conjugation, which preserves nrd.
+function getDeterminantKernel(G, O, Ahom)
+    U := GL(1, BaseRing(G));
+    dets := [U![[Norm(GL4ToPair(G.i, O, Ahom)[2])]] : i in [1..Ngens(G)]];
+    return Kernel(hom<G -> U | dets>);
+end function;
+
 function getKernelOfReduction(OmodN, p, G)
     N := Modulus(OmodN);
     assert IsDivisibleBy(N, p);
@@ -79,9 +88,10 @@ intrinsic EnumerateGerbiestSurjectiveH(OmodN::AlgQuatOrdRes, AutFull::Map, G::Gr
   ker_reds := getAllReductionKernels(OmodN, G meet ONx);
   
   ker_reds_O1 := AssociativeArray(Keys(ker_reds));
+  G1 := getDeterminantKernel(G, O, Ahom);
   
   for p in Keys(ker_reds) do
-      ker_reds_O1[p] := ker_reds[p] meet O1_subs[#O1_subs]`subgroup;
+      ker_reds_O1[p] := ker_reds[p] meet G1;
   end for;
   
   prime_kernels_in_H := [[] : H in surj_gerby_H];
@@ -127,13 +137,17 @@ intrinsic EnumerateGerbiestSurjectiveH(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt
 
 end intrinsic;
 
+intrinsic StandardGeneratorsGL4(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt) -> SeqEnum
+{The images in GL4(Z/NZ) of the lifts of the standard generators a_1, b_1, ...,
+ a_h, b_h, e_1, ..., e_r of Gamma_mu (EnhancedStandardGenerators).}
+    return [ EnhancedElementInGL4modN(e,N) : e in EnhancedStandardGenerators(O,mu) ];
+end intrinsic;
+
 intrinsic EllipticElementsGL4(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt) -> SeqEnum
-{return the elliptic elements of the associated Shimura curve as elements in GL4(Z/NZ).}
-    elliptic_elements_enhanced:=EnhancedEllipticElements(O,mu);
-    assert forall(u){ <u,v> : u,v in elliptic_elements_enhanced | 
-		      EnhancedElementInGL4modN(u,N)*EnhancedElementInGL4modN(v,N) eq EnhancedElementInGL4modN(u*v,N) };
-    elliptic_eltsGL4:= [ EnhancedElementInGL4modN(e,N) : e in elliptic_elements_enhanced ];
-    return elliptic_eltsGL4;
+{Deprecated: use StandardGeneratorsGL4, which this returns. It gives all the
+ standard generators of Gamma_mu, the hyperbolic a_i, b_i as well as the
+ elliptic e_j, not only the elliptic elements.}
+    return StandardGeneratorsGL4(O, mu, N);
 end intrinsic;
 
 function Base26Encode(n)
@@ -169,13 +183,12 @@ intrinsic FuchsianIndex(G1plusmodKG::GrpPerm, H1plusquo::GrpPerm) -> RngIntElt
 end intrinsic;
 
 intrinsic RamificationData(G1plusmodKG::GrpPerm, H1plusquo::GrpPerm, Gmap::Map[GrpMat[RngIntRes], GrpPerm], ells::SeqEnum[GrpMatElt[RngIntRes]]) -> SeqEnum[GrpPermElt]
-{return the genus of the Shimura curve corresponding to H.}
+{return the monodromy of the elements ells on the cosets of H1plusquo.}
 
     T:=CosetTable(G1plusmodKG,H1plusquo);
     piH:=CosetTableToRepresentation(G1plusmodKG,T);
 
     sigma := [ piH(Gmap(v)) : v in ells ];
-    assert &*(sigma) eq Id(Parent(sigma[1]));
 
     return sigma;
 end intrinsic;
@@ -211,6 +224,7 @@ GP_SHIM_RF := recformat< level : Integers(),
 			 fine_label,
 			 gerbiness,
 			 base_gerbiness,
+			 base_genus,
        aut_gerbiness,
 			 is_coarse,
 			 psl2label,
@@ -220,7 +234,9 @@ GP_SHIM_RF := recformat< level : Integers(),
 // Minimal record shape for createRecord (needs subgroup + order only).
 SUBMEET_RF := recformat<subgroup : GrpMat, order : Integers()>;
 			  
-function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4, 
+// ells: the GL4 images of the standard generators a_1, b_1, ..., a_h, b_h,
+// e_1, ..., e_r of Gamma_mu, ords the orders of the e_j, h the genus of Gamma_mu\H.
+function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ords, h, ONxinGL4, 
 		      Ahom, AutFull, O, N, OmodN, G, mu, level)
     s := rec< GP_SHIM_RF | >;
     Hgp:=H`subgroup;
@@ -231,7 +247,10 @@ function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4,
 
     fuchsian_index:=FuchsianIndex(G1plusmodKG, H1plusquo);
     sigma := RamificationData(G1plusmodKG, H1plusquo, Gmap, ells);
-    genus := EnhancedGenus(sigma);
+    // the monodromy tuple satisfies the relation of Gamma_mu
+    rel := &*[Universe(sigma) | sigma[2*t-1]*sigma[2*t]*sigma[2*t-1]^-1*sigma[2*t]^-1 : t in [1..h]];
+    assert IsIdentity(rel * &*[Universe(sigma) | x : x in sigma[2*h+1..#sigma]]);
+    genus := EnhancedGenus(sigma : BaseGenus := h);
 
     is_split := (order eq #(Hgp meet Image(Ahom)) * #(Hgp meet ONxinGL4));
     Henhgens := [GL4ToPair(Hgp.i, O, Ahom) : i in [1..Ngens(Hgp)]];
@@ -261,7 +280,10 @@ function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4,
     s`generators:= N eq level select [<AutFull(g[1]),g[2]> : g in Henhgens] else 
 		   [<AutFull(g[1]),[Integers()!x mod level : x in Eltseq(g[2])]> : g in Henhgens];
     s`generators:= [g : g in Set(s`generators)];
+    // ram_data_elts = [alpha_1, beta_1, ..., alpha_h, beta_h, sigma_1, ...,
+    // sigma_r]: its first 2*base_genus entries are hyperbolic
     s`ram_data_elts:=sigma;
+    s`base_genus := h;
     s`discO := Discriminant(O);
     s`discB := Discriminant(Algebra(O));
     if IsMaximal(O) then 
@@ -285,7 +307,7 @@ function createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4,
     s`fine_label := s`coarse_label;
     s`is_coarse := true;
     
-    nu := EnhancedEllipticPoints(s`ram_data_elts);
+    nu := EnhancedEllipticPoints(s`ram_data_elts : Orders := ords);
     s`nu2 := nu[2];
     s`nu3 := nu[3];
     s`nu4 := nu[4];
@@ -369,16 +391,19 @@ intrinsic GenerateDataForGerbiestSurjectiveH(O::AlgQuatOrd,mu::AlgQuatElt,N::Rng
    O1_subs := [O1_subs[i] : i in [1..#O1_subs] | O1_prime_kernels[i] eq prime_kernel];
    vprintf ShimuraCurves, 1 : "#O1 filtered %o\n", #O1_subs;
 
-   ells := EllipticElementsGL4(O, mu, N);
+   ells := StandardGeneratorsGL4(O, mu, N);
+   _, _, ords, h := NormalizerPlusData(O, mu);
 
    G1plusmodKG,Gmap:= quo< G1plus | KG >;
 
-   ret_subs := [createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4, 
+   ret_subs := [createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ords, h, ONxinGL4, 
 			     Ahom, AutFull, O, N, OmodN, G, mu, level) : H in subs];
    
    updateLabels(~ret_subs, G);
 
-   G1 := O1_subs[#O1_subs]`subgroup;
+   // G1 is the whole det-trivial subgroup of G (D4), not one of O1_subs, so
+   // psl2label does not depend on the order in which Subgroups lists them.
+   G1 := getDeterminantKernel(G, O, Ahom);
    // Only coarse intersections H meet G1 occur in psl2label matching; build one record per
    // G-conjugacy class of such intersections (instead of every det-trivial subgroup of G).
    meet_subgroups := [ H`subgroup meet G1 : H in subs ];
@@ -392,7 +417,7 @@ intrinsic GenerateDataForGerbiestSurjectiveH(O::AlgQuatOrd,mu::AlgQuatElt,N::Rng
    vprintf ShimuraCurves, 1 : "#O1 PSL2 reps (meet classes) %o (filtered O1_subs %o)\n",
 			      #O1_needed, #O1_subs;
 
-   ret_O1_subs := [createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ONxinGL4, 
+   ret_O1_subs := [createRecord(H, G1plus, KG, G1plusmodKG, Gmap, ells, ords, h, ONxinGL4, 
 				Ahom, AutFull, O, N, OmodN, G1, mu, level) : H in O1_needed];
    
    updateLabels(~ret_O1_subs, G);
@@ -402,7 +427,8 @@ intrinsic GenerateDataForGerbiestSurjectiveH(O::AlgQuatOrd,mu::AlgQuatElt,N::Rng
        assert exists(H_O1){H_O1 : H_O1 in ret_O1_subs | IsConjugate(G, H1, H_O1`subgroup)};
        ret_subs[idx]`psl2label := H_O1`label;
        scalar_index := Index(H`subgroup, H1);
-       // At the moment we are not sure how to label the scalar subgroup, leaving 1 in the end
+       // At the moment we are not sure how to label the scalar subgroup, leaving 1 in the end.
+       // Levels 1 and 2 are computed mod N = 3*level, so they give 1.2.1 and 2.2.1.
        ret_subs[idx]`scalar_label := Sprintf("%o.%o.1", level, scalar_index);
    end for;
    
@@ -451,6 +477,7 @@ GPS_SHIMURA_FIELDS := [
 <"aut_gerbiness","integer">,
 <"autmuO_norms","integer[]">,
 <"bad_primes","integer[]">,
+<"base_genus","integer">,
 <"base_gerbiness","integer">,
 <"cm_discriminants","integer[]">,
 <"coarse_class","text">,
@@ -548,10 +575,18 @@ intrinsic WriteSubgroupsDataToFile(file::IO, subs::SeqEnum[Rec], O::AlgQuatOrd)
       bad_primes := PrimeDivisors(s`discO * s`level);
       
       if (s`genus in [0,1]) then
-          // These q-bounds only hold when the bottom curve is genus 0
-          q_gon_bounds := [1, 2*s`index];
+          // genus 0: a conic. Genus 1 over a genus 0 base Gamma_mu\H (a conic):
+          // X_H has degree fuchsian_index over it, so q-gonality is at most
+          // 2*fuchsian_index; we store the weaker 2*index (index >=
+          // fuchsian_index). Over a genus 1 base no bound is stored (Riemann-Roch
+          // on the rational divisor of elliptic points may give one; not
+          // implemented): leave it empty.
           if s`genus eq 0 then
-        q_gon_bounds := [1,2];
+              q_gon_bounds := [1,2];
+          elif s`base_genus eq 0 then
+              q_gon_bounds := [1, 2*s`index];
+          else
+              q_gon_bounds := [];
           end if;
           qbar_gon_bounds := [1,2];
       else
@@ -566,6 +601,7 @@ intrinsic WriteSubgroupsDataToFile(file::IO, subs::SeqEnum[Rec], O::AlgQuatOrd)
       s_fields_assoc["aut_gerbiness"] := s`aut_gerbiness;
       s_fields_assoc["autmuO_norms"] := writeSeqEnum(s`autmuO_norms);
       s_fields_assoc["bad_primes"] := writeSeqEnum(bad_primes);
+      s_fields_assoc["base_genus"] := s`base_genus;
       s_fields_assoc["base_gerbiness"] := s`base_gerbiness;
       s_fields_assoc["cm_discriminants"] := "\\N";
       s_fields_assoc["coarse_class"] := s`coarse_class;
@@ -618,7 +654,7 @@ intrinsic WriteSubgroupsDataToFile(file::IO, subs::SeqEnum[Rec], O::AlgQuatOrd)
       s_fields_assoc["power"] := "\\N";
       s_fields_assoc["psl2label"] := s`psl2label;
       s_fields_assoc["q_gonality"] := "\\N";
-      s_fields_assoc["q_gonality_bounds"] := writeSeqEnum(q_gon_bounds);
+      s_fields_assoc["q_gonality_bounds"] := #q_gon_bounds eq 0 select "\\N" else writeSeqEnum(q_gon_bounds);
       s_fields_assoc["qbar_gonality"] := "\\N";
       s_fields_assoc["qbar_gonality_bounds"] := writeSeqEnum(qbar_gon_bounds);
       s_fields_assoc["ram_data_elts"] := writeSeqEnum(perms_readable);
@@ -633,7 +669,7 @@ intrinsic WriteSubgroupsDataToFile(file::IO, subs::SeqEnum[Rec], O::AlgQuatOrd)
 
       s_fields := [* s_fields_assoc[fld[1]] : fld in GPS_SHIMURA_FIELDS *];
       
-      assert #s_fields eq 69;
+      assert #s_fields eq 70;
       fprintf file, strJoin("?", [Sprintf("%o", f) : f in s_fields]) cat "\n";
     end for;
     return;
@@ -642,7 +678,12 @@ end intrinsic;
 intrinsic WriteHeaderAndSubgroupsDataToFile(subs::SeqEnum[Rec], O::AlgQuatOrd)
 {Write the list of subgroup records to a file, together with the header.}
     assert #subs gt 0;
-    filename:=Sprintf("data/genera-tables/genera-D%o-deg%o-N%o.m",subs[1]`discO,subs[1]`deg_mu,subs[1]`level);
+    // order_label is discB for a maximal order and discB.discO for an Eichler
+    // one: discO alone does not tell 6.30, 10.30 and 15.30 apart
+    // k is the class of (O, +-mu) in PolarizedOrderClasses, the last
+    // component of mu_label discB.discO.deg.k
+    k:=Split(subs[1]`mu_label, ".")[4];
+    filename:=Sprintf("data/genera-tables/genera-D%o-deg%o-k%o-N%o.m",subs[1]`order_label,subs[1]`deg_mu,k,subs[1]`level);
     file := Open(filename, "w");
     WriteHeaderToFile(file);
     WriteSubgroupsDataToFile(file, subs, O);
@@ -704,7 +745,8 @@ intrinsic EnumerateH(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt : minimal:=false,
 
   ZmodN:=ResidueClassRing(N);
 
-  elliptic_elements_enhanced:=EnhancedEllipticElements(O,mu);
+  elliptic_elements_enhanced:=EnhancedStandardGenerators(O,mu);
+  _, _, _, hplus := NormalizerPlusData(O, mu);
   if profile then print "elliptic_elements_enhanced", Cputime() - t0; t0 := Cputime(); end if;
   //assert forall(u){ <u,v> : u,v in elliptic_elements_enhanced |
   //EnhancedElementInGL4modN(u,N)*EnhancedElementInGL4modN(v,N) eq EnhancedElementInGL4modN(u*v,N) };
@@ -747,8 +789,7 @@ intrinsic EnumerateH(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt : minimal:=false,
     piH:=CosetTableToRepresentation(G1plusmodKG,T);
     //piH := EnhancedCosetRepresentation(G,Hgp,Gammastar_plus);
     sigma := [ piH(Gmap(v)) : v in elliptic_eltsGL4 ];
-    assert &*(sigma) eq Id(Parent(sigma[1]));
-    genus:=EnhancedGenus(sigma);
+    genus:=EnhancedGenus(sigma : BaseGenus := hplus);
 
     is_split := (order eq #(Hgp meet Image(Ahom)) * #(Hgp meet ONxinGL4));
     Henhgens := [GL4ToPair(Hgp.i, O, Ahom) : i in [1..NumberOfGenerators(Hgp)]];
@@ -801,6 +842,8 @@ intrinsic EnumerateH(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt : minimal:=false,
         printf "%o ? %o ? %o ? %o ? %o ? %o ? %o ? %o \n", s`genus, s`index, s`order, s`torsion, s`endomorphism_representation, s`AutmuO_norms, s`split, s`generators, sprint(s`ramification_data);
       end for;
       if write eq true then 
+        // Legacy writer: the old 9-column format and old names without -k<k>,
+        // not the format of the shipped data/genera-tables (see generate.m).
         filename:=Sprintf("ShimCurve/data/genera-tables/genera-D%o-deg%o-N%o.m",D,del,N);
         Write(filename,Sprintf("%m;",B));
         Write(filename,Sprintf("%o;",Basis(O)));

@@ -3,6 +3,8 @@
 
 
 
+// Reads the legacy 9-column format under old names without -k<k>, not the
+// shipped data/genera-tables files (see data/genera-tables/generate.m).
 MakeGeneraTableOfGenus:= function(D,del,N : genus:=0, IsSplit:=true, torsion:=[ ])
   filename:=Sprintf("ShimCurve/genera-tables/genera-D%o-deg%o-N%o.m",D,del,N);
   r:=Open(filename,"r");

@@ -85,7 +85,8 @@ for c in [[1,1,2], [2,3,6], [6,2,4]] do
   end for;
 end for;
 
-// The genera-table writer has base_gerbiness right after bad_primes.
+// The genera-table writer has base_genus, then base_gerbiness, right after
+// bad_primes.
 _, mu := HasPolarizedElementOfDegree(O, 2);
 S := GenerateDataForGerbiestSurjectiveH(O, mu, 3);
 fn := "tests/tmp_regression_gerbiness.txt";
@@ -96,13 +97,14 @@ delete f;
 lines := [l : l in Split(Read(fn), "\n") | #l gt 0];
 System("rm -f " cat fn);
 cols := Split(lines[1], "?");
-TestAssertEq(#cols, 69, "Genera-table header has 69 columns");
+TestAssertEq(#cols, 70, "Genera-table header has 70 columns");
 pos := Index(cols, "base_gerbiness");
-TestAssertEq(pos, Index(cols, "bad_primes") + 1, "base_gerbiness follows bad_primes");
+TestAssertEq(pos, Index(cols, "bad_primes") + 2, "base_gerbiness follows bad_primes and base_genus");
+TestAssertEq(Index(cols, "base_genus"), Index(cols, "bad_primes") + 1, "base_genus follows bad_primes");
 TestAssertEq(Split(lines[2], "?")[pos], "integer", "base_gerbiness is an integer column");
 rows := [Split(l, "?") : l in lines[3..#lines]];
 TestAssertEq(#rows, #S, "One row per record");
-TestAssertEq({#r : r in rows}, {69}, "Every row has 69 fields");
+TestAssertEq({#r : r in rows}, {70}, "Every row has 70 fields");
 TestAssertEq({<r[pos], r[Index(cols, "gerbiness")], r[Index(cols, "aut_gerbiness")]> : r in rows},
              {<"6", "3", "3">}, "Rows for 6.6.2.1 at level 3 carry 6, 3, 3");
 
