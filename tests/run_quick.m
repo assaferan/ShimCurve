@@ -1,39 +1,14 @@
 AttachSpec("spec");
 load "tests/test_helpers.m";
+load "tests/runner_helpers.m";
 
+// Each file runs in its own magma process (tests/runner_helpers.m).
 TestReset();
-print "";
-print "Running tests/selftest_helpers.m";
-load "tests/selftest_helpers.m";
-
-print "";
-print "Running tests/smoke_intrinsics.m";
-load "tests/smoke_intrinsics.m";
-
-print "";
-print "Running tests/regression_enumerateH_small.m";
-load "tests/regression_enumerateH_small.m";
-
-print "";
-print "Running tests/regression_polarized_element.m";
-load "tests/regression_polarized_element.m";
-
-print "";
-print "Running tests/regression_gerbiness.m";
-load "tests/regression_gerbiness.m";
-
-print "";
-print "Running tests/regression_aut_mu_O.m";
-load "tests/regression_aut_mu_O.m";
-
-print "";
-print "Running tests/data_roundtrip.m";
-load "tests/data_roundtrip.m";
-
-print "";
-printf "Quick test run complete: %o pass(es), %o failure(s), %o skip(s)\n",
-  TestPassCount(), TestFailureCount(), TestSkipCount();
-
-if TestFailureCount() gt 0 then
-  error Sprintf("ShimCurve quick tests failed with %o failure(s).", TestFailureCount());
-end if;
+RunTestFile("tests/selftest_helpers.m", "");
+RunTestFile("tests/smoke_intrinsics.m", "");
+RunTestFile("tests/regression_enumerateH_small.m", "");
+RunTestFile("tests/regression_polarized_element.m", "");
+RunTestFile("tests/regression_gerbiness.m", "");
+RunTestFile("tests/regression_aut_mu_O.m", "");
+RunTestFile("tests/data_roundtrip.m", "");
+FinishTestRun("Quick test run");

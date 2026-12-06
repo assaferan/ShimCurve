@@ -22,7 +22,11 @@ magma -b tests/run_quick.m < /dev/null
 magma -b tests/run_all.m < /dev/null
 ```
 Each runner prints a `[PASS]`, `[FAIL]` or `[SKIP]` line per check and ends with the
-number of passes, failures and skips. The first failure stops the run with an error.
+number of passes, failures and skips. Each test file runs in its own process of the
+`magma` on the `PATH`, so a failed check or an error stops only that file and counts as
+one failure; the runner exits with status 1 if anything failed and 0 otherwise. The
+`[SKIP]` line printed by `tests/selftest_helpers.m` checks the skip counter and is not
+counted.
 
 `tests/run_all.m` also runs the tests of the PQM-surface code (`code/pqm-surfaces`),
 which need [CHIMP](https://github.com/edgarcosta/CHIMP), Edgar Costa's collection of

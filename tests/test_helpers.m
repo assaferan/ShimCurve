@@ -1,20 +1,27 @@
 // User procedures cannot assign globals, so the [pass, fail, skip] counts live
 // in an attribute on Integers(), which is the same object in every scope and
 // survives each test file reloading this file.
-try
-  AddAttribute(RngInt, "ShimCurveTestCounts");
-catch e
-  ;
-end try;
+for attr in ["ShimCurveTestCounts", "ShimCurveTestCountsFile"] do
+  try
+    AddAttribute(RngInt, attr);
+  catch e
+    ;
+  end try;
+end for;
 
 function TestCounts();
   Z := Integers();
   return assigned Z`ShimCurveTestCounts select Z`ShimCurveTestCounts else [0, 0, 0];
 end function;
 
+// Under tests/runner_helpers.m the counts are also mirrored to a file, so the
+// runner still sees them when an error ends the test file early.
 procedure TestRestoreCounts(counts);
   Z := Integers();
   Z`ShimCurveTestCounts := counts;
+  if assigned Z`ShimCurveTestCountsFile then
+    Write(Z`ShimCurveTestCountsFile, Sprint(counts) : Overwrite := true);
+  end if;
 end procedure;
 
 procedure TestBump(i);
