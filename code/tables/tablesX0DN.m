@@ -148,7 +148,6 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
             coarse_class:="a";
             coarse_class_num:="1";
             eich_key := Sprintf("%o.%o", D, D*N);
-            have_mu := false;
             if N eq 1 and IsDefined(pol_autmuO_size, D) then
                 size_AutmuO := pol_autmuO_size[D];
                 printf "AutmuO size %o found for D=%o, N=%o\n", size_AutmuO, D, N;
@@ -156,18 +155,9 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
                 size_AutmuO := eich_autmuO_size[eich_key];
                 printf "AutmuO size %o found for D=%o, N=%o\n", size_AutmuO, D, N;
             else
-                have_mu, mu := HasPolarizedElementOfDegree(O,1);
+                _, mu := HasPolarizedElementOfDegree(O,1);
                 AutmuO:=Domain(Aut(O,mu));
                 size_AutmuO := #AutmuO;
-            end if;
-            // A stored mu is in Basis(QuaternionOrder(stored gens)), which Magma
-            // may re-base; use it only if it is a degree 1 polarization of this O.
-            // N = 1 is skipped above, so only the Eichler data applies.
-            mu_str := IsDefined(eich_mu, eich_key) select eich_mu[eich_key] else "";
-            if not have_mu and mu_str ne "" then
-                mu_c := eval ReplaceString(ReplaceString(mu_str, "{", "["), "}", "]");
-                mu := &+[mu_c[k] * Basis(O)[k] : k in [1..4]];
-                have_mu := mu^2 eq -D*N;
             end if;
             coarse_index:=size_AutmuO;
             genus:=Genus(Gamma);
@@ -189,12 +179,11 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
             galEnd:="\\N";
             generators:="\\N";
             genus_minus_rank:=genus - rank;
-            // gerbiness = #ker(f: Aut_(+-mu)(O) -> Aut(X)) = #(O meet Q(mu))^x/<-1>.
-            // Without mu it is 1: -mu^2 = D*N has squarefree part a multiple of
-            // D >= 6, so O meet Q(mu) has no units beyond +-1.
-            gerbiness := have_mu select AutGerbiness(O, mu) else 1;
-            // K is an extension of ker(f) by K meet O^x = <-1>, so #K = 2 * gerbiness.
-            base_gerbiness := 2 * gerbiness;
+            // gerbiness = #ker(f: Aut_(+-mu)(O) -> Aut(X)) = #(O meet Q(mu))^x/<-1>,
+            // which is 1 here: -mu^2 = D*N has squarefree part a multiple of D >= 6,
+            // so O meet Q(mu) has no units beyond +-1. #K = 2 * gerbiness.
+            gerbiness := 1;
+            base_gerbiness := 2;
             aut_gerbiness := 1;
             has_obstruction:="\\N";
             index:=size_AutmuO;
