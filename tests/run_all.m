@@ -1,6 +1,23 @@
 AttachSpec("spec");
-AttachSpec("../CHIMP/CHIMP.spec");
 load "tests/test_helpers.m";
+
+// CHIMP (README, "Tests") is optional: without it the tests that need it are
+// skipped and counted. AttachSpec does not raise on a spec whose submodules
+// are missing, so tests/chimp_available.m probes for the intrinsics instead.
+chimp_spec := GetEnv("CHIMP_SPEC");
+if chimp_spec eq "" then
+  chimp_spec := "../CHIMP/CHIMP.spec";
+end if;
+chimp_found := OpenTest(chimp_spec, "r");
+if chimp_found then
+  try
+    AttachSpec(chimp_spec);
+  catch e
+    printf "AttachSpec(\"%o\") failed: %o\n", chimp_spec, e`Object;
+  end try;
+else
+  printf "CHIMP spec %o not found; CHIMP tests will be skipped\n", chimp_spec;
+end if;
 
 TestReset();
 print "";
