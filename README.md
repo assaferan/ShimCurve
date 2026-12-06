@@ -87,7 +87,7 @@ X0DNdata(1000, 1 : Maximal := true);
 pip install psycopg2-binary
 python3 code/jacobian_decomp/make_cmfdata.py
 ```
-which reads the weight 2 newforms of trivial character and level up to 1000 from the LMFDB's public database mirror (about 15 s, 5951 lines). Its rank field is the analytic rank of the Galois orbit, LMFDB's analytic_rank times dim, so the rank column is the analytic rank of the Jacobian. LMFDB's analytic_rank is not proved for every newform (its column analytic_rank_proved); the script reports how many lines have it false. ```CMFLoad``` refuses the whole file if any line, at any level, has a rank that is not a multiple of its dim.
+which reads the weight 2 newforms of trivial character and level up to 1000 from the LMFDB's public database mirror (about 15 s, 5951 lines). Its rank field is the analytic rank of the Galois orbit, LMFDB's analytic_rank times dim, so the rank column is the analytic rank of the Jacobian. LMFDB's analytic_rank is not proved for every newform (its column analytic_rank_proved); the script reports how many lines have it false, and for the 5951 lines in range (level <= 1000) it is 0. ```CMFLoad``` refuses the whole file if any line, at any level, has a rank that is not a multiple of its dim.
 
 # Types
 
