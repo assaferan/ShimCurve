@@ -1,7 +1,11 @@
 // CMFLoad below requires downloading the appropriate cmf data (cmfdata.txt)
 
 intrinsic X0DNBaseGenus(D::RngIntElt, N::RngIntElt, g::RngIntElt, W::SeqEnum[RngIntElt]) -> RngIntElt
-    {The genus h of Gamma\H, Gamma = O^1 <w_m : m in W> for O an Eichler order of level N in the quaternion algebra of discriminant D, X_0(D;N) of genus g, and W a subgroup of the Atkin-Lehner group, given as the list of all its elements (Hall divisors m of D*N, 1 included). g must be the genus of X_0(D;N) from SignatureX0DN. This is the h of NormalizerPlusData(O, mu) for W = AutMuALSubgroup(O, mu), computed by Riemann-Hurwitz from Ogg's fixed point counts instead of a fundamental domain.}
+    {The genus h of the quotient of the upper half plane by Gamma = O^1 <w_m : m in W>, for O an Eichler order of level N >= 1 (N need not be squarefree) in the quaternion algebra of discriminant D > 1, coprime to N, X_0(D;N) of genus g, and W a subgroup of the Atkin-Lehner group, given as the list of all its elements (Hall divisors m of D*N, 1 included). g is a cross-check: it is refused unless it is the genus of X_0(D;N) from Ogg's formula, SignatureX0DN(D, N)[1]. This is the h of NormalizerPlusData(O, mu) for W = AutMuALSubgroup(O, mu), computed by Riemann-Hurwitz from Ogg's fixed point counts instead of a fundamental domain.}
+    // D must be a discriminant: SignatureX0DN has no cusp term, so D = 1
+    // (X_0(N)) would give a wrong h.
+    error if not (D gt 1 and MoebiusMu(D) eq 1 and N ge 1 and GCD(D, N) eq 1),
+        Sprintf("X0DNBaseGenus: D = %o, N = %o is not a quaternion discriminant D > 1 and a level N >= 1 coprime to it", D, N);
     // W is used as a group below (#W, one w_m per element): refuse a list
     // that is not one, and a g that is not Ogg's genus of X_0(D;N).
     DN := D*N;

@@ -24,8 +24,8 @@ function Ogg(D)
            - &*[1 - KroneckerSymbol(-3, p) : p in P]/3;
 end function;
 
-// X0DNBaseGenus against OggData (tests/regression_normalizer_plus.m, loaded
-// before this file) on every subgroup W of the Atkin-Lehner group, DN <= 400.
+// X0DNBaseGenus against OggData (tests/test_helpers.m) on every subgroup W
+// of the Atkin-Lehner group, DN <= 400.
 function XRALSubgroups(D, N)
   ps := PrimeDivisors(D*N);
   G := AbelianGroup([2 : p in ps]);
@@ -59,10 +59,19 @@ for c in [<35, 2, 7, [1, 2, 5, 7]>, <35, 2, 7, [Integers() | ]>, <35, 2, 7, [1, 
              Sprintf("X0DNBaseGenus(%o, %o, %o, %o) is refused: not a subgroup", c[1], c[2], c[3], c[4]));
 end for;
 g57 := SignatureX0DN(57, 1)[1];
-for W in [[1, 3, 19], [1, 3, 19, 57]] do
-  err := XRError(func< | X0DNBaseGenus(57, 1, g57 + 1, W)>);
-  TestAssert(("isnotthegenus" in err) eq (#W eq 4) and err ne "",
-             Sprintf("X0DNBaseGenus(57, 1, g + 1, %o) is refused", W));
+// With a wrong g too, a W that is not a subgroup is refused as such.
+for c in [<[1, 3, 19], "isnotasubgroupoftheAtkin-Lehnergroup">, <[1, 3, 19, 57], "isnotthegenus">] do
+  err := XRError(func< | X0DNBaseGenus(57, 1, g57 + 1, c[1])>);
+  TestAssert(c[2] in err, Sprintf("X0DNBaseGenus(57, 1, g + 1, %o) is refused: %o", c[1], c[2]));
+end for;
+// D must be a quaternion discriminant D > 1 and N >= 1 coprime to it: D = 1
+// gave 1 for X_0(6)/w_2 (genus 0).
+// D = 1 passes SignatureX0DN's g; SignatureX0DN(30, 1) errors, so g = 0.
+for c in [<1, 6, SignatureX0DN(1, 6)[1], [1, 2]>, <30, 1, 0, [1, 2]>,
+          <6, 0, 0, [1, 2]>, <6, 3, 0, [1, 2]>] do
+  err := XRError(func< | X0DNBaseGenus(c[1], c[2], c[3], c[4])>);
+  TestAssert("isnotaquaterniondiscriminant" in err,
+             Sprintf("X0DNBaseGenus(%o, %o, %o, %o) is refused: not a discriminant and level", c[1], c[2], c[3], c[4]));
 end for;
 TestAssertEq(X0DNBaseGenus(57, 1, g57, [1, 3, 19, 57]), 0, "X0DNBaseGenus(57, 1, g, AL group) is 0");
 
