@@ -3,7 +3,7 @@ load "tests/test_helpers.m";
 load "tests/runner_helpers.m";
 
 // Each file runs in its own magma process (tests/runner_helpers.m).
-TestReset();
+TestRestoreCounts([0, 0, 0]);
 RunTestFile("tests/selftest_helpers.m", "");
 RunTestFile("tests/smoke_intrinsics.m", "");
 RunTestFile("tests/regression_enumerateH_small.m", "");

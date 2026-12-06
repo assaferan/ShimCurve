@@ -30,8 +30,9 @@ procedure TestBump(i);
   TestRestoreCounts(c);
 end procedure;
 
+// A no-op kept for API compatibility, so a test cannot erase its own counts;
+// the runners reset with TestRestoreCounts([0, 0, 0]).
 procedure TestReset();
-  TestRestoreCounts([0, 0, 0]);
 end procedure;
 
 procedure TestPass(msg);

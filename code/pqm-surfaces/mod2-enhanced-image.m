@@ -8,7 +8,8 @@ function polredbest_checked(f)
   try
     out := Pipe("gp -f -q -D timer=0 -D debugmem=0 -D parisizemax=2000000000", cmd);
   catch e
-    error "polredbest needs PARI/GP's gp (2.9 or later) on the PATH; running it failed:", e`Object;
+    // Exit status 127 means gp was not found; any other status, that it failed.
+    error "polredbest could not run PARI/GP's gp (2.9 or later):", e`Object;
   end try;
   parts := Split(&cat Split(out, "\n"), ";");
   error if #parts ne 2, "polredbest via gp failed:", out;

@@ -24,13 +24,14 @@ magma -b tests/run_all.m < /dev/null
 Each runner prints a `[PASS]`, `[FAIL]` or `[SKIP]` line per check and ends with the
 number of passes, failures and skips. Each test file runs in its own Magma process,
 started with the command in the environment variable `MAGMA_CMD` (which the `magma`
-launcher sets) or else with the `magma` on the `PATH`. A failed check stops only its
-file. The runner also counts one failure for a file that does not exist, for a file
-whose output has a Magma error line (`User error`, `Runtime error`, ...) other than a
-failed check's, since Magma skips some erroneous statements and carries on, and for a
-file that does not finish. It exits with status 1 if anything failed and 0 otherwise.
-The `[SKIP]` line printed by `tests/selftest_helpers.m` checks the skip counter and is
-not counted.
+launcher sets if it is not already set) or else with the `magma` on the `PATH`. A
+failed check stops only its file. The runner also counts one failure for a file that
+does not exist, for a file whose output has a Magma error line (`User error`, `Runtime
+error`, ...) other than a failed check's, since Magma skips some erroneous statements
+and carries on, and for a file that does not finish. An error that a test catches and
+then prints also counts as a failure. It exits with status 1 if anything failed and 0
+otherwise. The `[SKIP]` line printed by `tests/selftest_helpers.m` checks the skip
+counter and is not counted.
 
 `tests/run_all.m` also runs the tests of the PQM-surface code (`code/pqm-surfaces`),
 which need [CHIMP](https://github.com/edgarcosta/CHIMP), Edgar Costa's collection of

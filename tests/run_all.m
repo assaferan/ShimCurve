@@ -15,7 +15,7 @@ if not OpenTest(chimp_spec, "r") then
 end if;
 
 // Each file runs in its own magma process (tests/runner_helpers.m).
-TestReset();
+TestRestoreCounts([0, 0, 0]);
 RunTestFile("tests/selftest_helpers.m", chimp_spec);
 RunTestFile("tests/smoke_intrinsics.m", chimp_spec);
 RunTestFile("tests/regression_enumerateH_small.m", chimp_spec);

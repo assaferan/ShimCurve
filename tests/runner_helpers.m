@@ -1,8 +1,7 @@
-// Used by tests/run_all.m and tests/run_quick.m after tests/test_helpers.m.
-// Magma rejects load inside try and eval, and an error ends a magma -b run
-// with exit status 0 (or, like an undeclared identifier, skips one statement),
-// so each test file runs in its own magma process, whose log is scanned for
-// errors; its counts come back through a file TestRestoreCounts keeps updated.
+// Used by tests/run_all.m and tests/run_quick.m. Magma rejects load inside try
+// and an error ends a magma -b run with exit status 0 (or skips one statement),
+// so each test file runs in its own magma, whose log is scanned for errors and
+// whose counts come back through a file TestRestoreCounts keeps updated.
 
 // s quoted for a POSIX shell.
 function ShellQuote(s)
@@ -17,6 +16,19 @@ end function;
 
 function StartsWith(s, prefix)
   return #s ge #prefix and s[1..#prefix] eq prefix;
+end function;
+
+// The lines of s, keeping empty ones, which Split drops.
+function SplitLines(s)
+  lines := [];
+  start := 1;
+  while start le #s do
+    stop := Index(s, "\n", start);
+    if stop eq 0 then stop := #s + 1; end if;
+    Append(~lines, s[start..stop - 1]);
+    start := stop + 1;
+  end while;
+  return lines;
 end function;
 
 // lines with each line that Magma wrapped, ending in a backslash, rejoined.
@@ -53,10 +65,23 @@ function ErrorLines(lines)
         // Magma also wraps the location without a backslash.
         loc := lines[j];
         for k in [j + 1..i - 1] do
-          if loc[#loc] eq ":" or StartsWith(lines[k], ">>") then break; end if;
+          if loc[#loc] eq ":" or lines[k] eq "" or StartsWith(lines[k], ">>") then
+            break;
+          end if;
           loc cat:= (loc[#loc] eq " " select "" else " ") cat lines[k];
         end for;
-        l := Sprintf("%o (%o)", l, loc[#loc] eq ":" select loc[1..#loc - 1] else loc);
+        loc := loc[#loc] eq ":" select loc[1..#loc - 1] else loc;
+      else
+        loc := "";
+      end if;
+      // Magma wraps the message at a space, which it leaves at the line's end.
+      k := i + 1;
+      while k le Min(#lines, i + 5) and l[#l] eq " " and lines[k] ne "" do
+        l cat:= lines[k];
+        k +:= 1;
+      end while;
+      if loc ne "" then
+        l := Sprintf("%o (%o)", l, loc);
       end if;
       Append(~errs, l);
     end if;
@@ -92,7 +117,7 @@ function RunInDir(file, chimp_spec, dir)
     MagmaQuote(chimp_spec));
   Write(driver, Sprintf(
     "AttachSpec(\"spec\");\n%oload \"tests/test_helpers.m\";\n"
-    cat "Z := Integers(); Z`ShimCurveTestCountsFile := %o;\nTestReset();\n"
+    cat "Z := Integers(); Z`ShimCurveTestCountsFile := %o;\nTestRestoreCounts([0, 0, 0]);\n"
     cat "load %o;\nWrite(%o, \"done\");\n",
     chimp, MagmaQuote(counts_file), MagmaQuote(file), MagmaQuote(done_file)));
 
@@ -104,7 +129,7 @@ function RunInDir(file, chimp_spec, dir)
     ShellQuote(cmd), ShellQuote(driver), ShellQuote(log_file)));
 
   counts := ReadCounts(counts_file);
-  lines := OpenTest(log_file, "r") select Unwrap(Split(Read(log_file), "\n")) else [];
+  lines := OpenTest(log_file, "r") select Unwrap(SplitLines(Read(log_file))) else [];
   errs := ErrorLines(lines);
   if #errs gt 0 then
     printf "[FAIL] %o: %oerror: %o%o\n", file,
