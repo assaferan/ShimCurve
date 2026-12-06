@@ -1,7 +1,17 @@
 // CMFLoad below requires downloading the appropriate cmf data (cmfdata.txt)
 
 intrinsic X0DNBaseGenus(D::RngIntElt, N::RngIntElt, g::RngIntElt, W::SeqEnum[RngIntElt]) -> RngIntElt
-    {The genus h of Gamma\H, Gamma = O^1 <w_m : m in W> for O an Eichler order of level N in the quaternion algebra of discriminant D, X_0(D;N) of genus g, and W a subgroup of the Atkin-Lehner group. This is the h of NormalizerPlusData(O, mu) for W = AutMuALSubgroup(O, mu), computed by Riemann-Hurwitz from Ogg's fixed point counts instead of a fundamental domain.}
+    {The genus h of Gamma\H, Gamma = O^1 <w_m : m in W> for O an Eichler order of level N in the quaternion algebra of discriminant D, X_0(D;N) of genus g, and W a subgroup of the Atkin-Lehner group, given as the list of all its elements (Hall divisors m of D*N, 1 included). g must be the genus of X_0(D;N) from SignatureX0DN. This is the h of NormalizerPlusData(O, mu) for W = AutMuALSubgroup(O, mu), computed by Riemann-Hurwitz from Ogg's fixed point counts instead of a fundamental domain.}
+    // W is used as a group below (#W, one w_m per element): refuse a list
+    // that is not one, and a g that is not Ogg's genus of X_0(D;N).
+    DN := D*N;
+    error if not (1 in W and #Set(W) eq #W
+                  and forall{m : m in W | m gt 0 and DN mod m eq 0 and GCD(m, DN div m) eq 1}
+                  and forall{<m, n> : m, n in W | (m*n div GCD(m, n)^2) in W}),
+        Sprintf("X0DNBaseGenus: W = %o is not a subgroup of the Atkin-Lehner group of X_0(%o;%o)", W, D, N);
+    gOgg := SignatureX0DN(D, N)[1];
+    error if g ne gOgg,
+        Sprintf("X0DNBaseGenus: g = %o is not the genus %o of X_0(%o;%o)", g, gOgg, D, N);
     // 2g-2 = #W*(2h-2) + sum_m F_m, F_m the fixed points of w_m: a point
     // stabilizer is cyclic, so it is <w_m> for one m. The quotient by <w_m>
     // has genus (2g+2-F_m)/4 (SignatureX0DNmodAtkinLehnerElement).

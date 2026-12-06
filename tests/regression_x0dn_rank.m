@@ -24,6 +24,48 @@ function Ogg(D)
            - &*[1 - KroneckerSymbol(-3, p) : p in P]/3;
 end function;
 
+// X0DNBaseGenus against OggData (tests/regression_normalizer_plus.m, loaded
+// before this file) on every subgroup W of the Atkin-Lehner group, DN <= 400.
+function XRALSubgroups(D, N)
+  ps := PrimeDivisors(D*N);
+  G := AbelianGroup([2 : p in ps]);
+  return [Sort([&*[Integers() | ps[i] : i in [1..#ps] | Eltseq(G!v)[i] ne 0] : v in S`subgroup])
+          : S in Subgroups(G)];
+end function;
+XRCmp := [];   // <D, N, W, X0DNBaseGenus, OggData's genus>
+for D in [D : D in [6..400] | MoebiusMu(D) eq 1] do
+  for N in [N : N in [1..400 div D] | GCD(D, N) eq 1 and IsSquarefree(N)] do
+    g := SignatureX0DN(D, N)[1];
+    for W in XRALSubgroups(D, N) do
+      _, gO := OggData(D, N, W);
+      Append(~XRCmp, <D, N, W, X0DNBaseGenus(D, N, g, W), gO>);
+    end for;
+  end for;
+end for;
+TestAssertEq([c : c in XRCmp | c[4] ne c[5]], [],
+             Sprintf("X0DNBaseGenus equals OggData's genus on all %o pairs (X_0(D;N), W), DN <= 400", #XRCmp));
+// Proper subgroups 1 < W < AL with N > 1 and h > 0, e.g. on 33.66 and 35.70.
+XRProper := {<c[1], c[2]> : c in XRCmp | c[2] gt 1 and c[4] gt 0
+             and 1 lt #c[3] and #c[3] lt 2^#PrimeDivisors(c[1]*c[2])};
+TestAssert({<33, 2>, <35, 2>} subset XRProper,
+           Sprintf("the comparison covers proper W with N > 1 and h > 0 (%o curves)", #XRProper));
+// W must be a subgroup, listed in full; g must be the genus of X_0(D;N). Each
+// case fails exactly one condition: not closed, no 1, a repeat, m <= 0, m not
+// dividing DN, m not a Hall divisor (5 on X_0(6;25)), not closed on X_0(6;1).
+for c in [<35, 2, 7, [1, 2, 5, 7]>, <35, 2, 7, [Integers() | ]>, <35, 2, 7, [1, 10, 10]>,
+          <35, 2, 7, [1, -1]>, <35, 2, 7, [1, 4]>, <6, 25, 5, [1, 5]>, <6, 1, 0, [1, 2, 3]>] do
+  err := XRError(func< | X0DNBaseGenus(c[1], c[2], c[3], c[4])>);
+  TestAssert("isnotasubgroupoftheAtkin-Lehnergroup" in err,
+             Sprintf("X0DNBaseGenus(%o, %o, %o, %o) is refused: not a subgroup", c[1], c[2], c[3], c[4]));
+end for;
+g57 := SignatureX0DN(57, 1)[1];
+for W in [[1, 3, 19], [1, 3, 19, 57]] do
+  err := XRError(func< | X0DNBaseGenus(57, 1, g57 + 1, W)>);
+  TestAssert(("isnotthegenus" in err) eq (#W eq 4) and err ne "",
+             Sprintf("X0DNBaseGenus(57, 1, g + 1, %o) is refused", W));
+end for;
+TestAssertEq(X0DNBaseGenus(57, 1, g57, [1, 3, 19, 57]), 0, "X0DNBaseGenus(57, 1, g, AL group) is 0");
+
 // Every step after mktemp is in the try: on an error, change back to XRHere,
 // remove XRTmp and re-raise, so a failing assertion leaves no temp directory.
 XRTmp := Pipe("mktemp -d", "");
