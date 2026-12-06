@@ -41,12 +41,12 @@ EnumerateOmu(1000 : write:=true);
 ```
 (and ```EnumerateOmuTxt(1000 : write:=true)``` for the two ```.txt``` files; rows are the isomorphism classes of polarized orders of each degree, for maximal orders and Eichler orders of squarefree level, built from the stored bases in ```quaternion-orders.txt```) to generate the tables in ```data/quaternion-orders```, which in turn form the tables ```quaternion_orders``` and ```quaternion_orders_polarized```.
 
-The tables ```data/genera-tables/SignatureTableX0DN_400_400.txt``` (Eichler orders, 2 <= N, DN <= 400) and ```SignatureTableX0DN_1000_1.txt``` (maximal orders, D < 1000) have one row per class of polarized orders of degree 1, read from the polarized ```.txt``` files above. They were written from the root of the repository by
+The tables ```data/genera-tables/SignatureTableX0DN_400_400.txt``` (maximal and Eichler orders, DN <= 400) and ```SignatureTableX0DN_1000_1.txt``` (maximal orders, D < 1000) have one row per class of polarized orders of degree 1, read from the polarized ```.txt``` files above. Their column ```base_genus``` is the genus $h$ of $\Gamma_\mu\backslash\mathcal{H}$, as in the genera tables; ```X0DNBaseGenus``` computes it by Riemann-Hurwitz from Ogg's fixed point counts of the $w_m$, $m \in$ ```AutMuALSubgroup(O, mu)```, since the fundamental domain behind ```NormalizerPlusData``` takes minutes per order already at D = 142. They were written from the root of the repository by
 ```
 X0DNdata(400, 400);
-X0DNdata(1000, 1 : Maximal := true);
+X0DNdata(1000, 1);
 ```
-(about 6 s together; seeded and unseeded runs gave byte-identical files). By default ```X0DNdata``` writes N = 2..NBound; ```Maximal := true``` writes N = 1 only and needs NBound = 1. It refuses to resume a file with another header or with old mu_labels: move such a file aside first. It reads the Jacquet-Langlands decomposition of the Jacobian from ```code/jacobian_decomp/cmfdata.txt```, which is not in the repository. Build it with
+(about 100 s together). ```X0DNdata``` writes N = 1..NBound (N = 1 is the maximal order), so NBound = 1 gives exactly the maximal orders. It refuses to resume a file with another header or with old mu_labels: move such a file aside first. It reads the Jacquet-Langlands decomposition of the Jacobian from ```code/jacobian_decomp/cmfdata.txt```, which is not in the repository. Build it with
 ```
 pip install psycopg2-binary
 python3 code/jacobian_decomp/make_cmfdata.py

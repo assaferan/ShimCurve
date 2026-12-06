@@ -2,7 +2,7 @@ load "tests/test_helpers.m";
 
 print "== regression_x0dn_rank ==";
 
-// X0DNdata on N = 1 and the rank column, against tests/cmfdata_fixture.txt:
+// X0DNdata on N = 1, the rank and base_genus columns, against tests/cmfdata_fixture.txt:
 // the LMFDB lines (make_cmfdata.py) of every level dividing a D <= 85, 30 or 165.
 XRHere := GetCurrentDirectory();
 XRFixture := XRHere cat "/tests/cmfdata_fixture.txt";
@@ -55,8 +55,8 @@ try
   err := XRError(func< | CMFLoad(15, 1 : cmfdatafile := perform, levelbound := 15)>);
   TestAssert("notamultipleofdim" in err, "CMFLoad(15, 1) refuses the per-form file too");
 
-  // X0DNdata(85, 1 : Maximal := true) writes the N = 1 rows, one per degree 1
-  // class of a maximal order, in the temporary directory holding the fixture as
+  // X0DNdata(85, 1) writes the N = 1 rows, one per degree 1 class of a
+  // maximal order, in the temporary directory holding the fixture as
   // cmfdata.txt.
   for sub in ["data/genera-tables", "data/quaternion-orders", "code/jacobian_decomp"] do
     System("mkdir -p " cat XRTmp cat sub);
@@ -66,20 +66,31 @@ try
   pol := Split(Read("data/quaternion-orders/quaternion-maximal-orders-polarized.txt"), "\n");
   pol := [Split(l, "|") : l in pol[3..#pol]];   // after the header and types lines
   expected := {r[1] : r in pol | r[4] eq "1" and StringToInteger(r[2]) le 85};
+  // base_genus of a degree 1 class in the genera tables, read before leaving
+  // XRHere: mu_label -> the base_genus of its genera-D<order>-deg1-k<k>-N1.m.
+  genera := AssociativeArray();
+  for fn in Split(Pipe("ls data/genera-tables", ""), "\n") do
+    if #fn lt 7 or fn[1..7] ne "genera-" or "-deg1-k" notin fn or "-N1.m" notin fn then continue; end if;
+    G := [Split(l, "?") : l in Split(Read("data/genera-tables/" cat fn), "\n")];
+    for r in G[3..#G] do
+      genera[r[Index(G[1], "mu_label")]] := r[Index(G[1], "base_genus")];
+    end for;
+  end for;
+  TestAssertEq(genera["6.6.1.1"], "0", "genera-D6-deg1-k1-N1.m has base_genus 0");
   ChangeDirectory(XRTmp);
-  // N = 1 needs Maximal := true, and Maximal := true needs NBound = 1.
-  err := XRError(func< | X0DNdata(85, 1 : verbose := false)>);
-  TestAssert("passMaximal:=true" in err, "X0DNdata(85, 1) without Maximal is refused");
-  err := XRError(func< | X0DNdata(85, 5 : verbose := false, Maximal := true)>);
-  TestAssert("needsNBound=1" in err, "X0DNdata(85, 5 : Maximal := true) is refused");
+  err := XRError(func< | X0DNdata(85, 0 : verbose := false)>);
+  TestAssert("NBoundmustbeatleast1" in err, "X0DNdata(85, 0) is refused");
 
-  _ := X0DNdata(85, 1 : verbose := false, Maximal := true);
+  _ := X0DNdata(85, 1 : verbose := false);
   L := Split(Read("data/genera-tables/SignatureTableX0DN_85_1.txt"), "\n");
   hdr := Split(L[1], "|");
+  TestAssertEq(Index(hdr, "base_genus"), Index(hdr, "bad_primes") + 1, "X0DN: base_genus follows bad_primes");
+  TestAssertEq(Index(hdr, "base_gerbiness"), Index(hdr, "base_genus") + 1, "X0DN: base_gerbiness follows base_genus");
+  TestAssertEq(Split(L[2], "|")[Index(hdr, "base_genus")], "integer", "X0DN: base_genus is an integer column");
   col := func<r, name | r[Index(hdr, name)]>;
   rows := [Split(l, "|") : l in L[3..#L]];
   TestAssert(#rows eq #expected and {col(r, "mu_label") : r in rows} eq expected,
-             Sprintf("X0DNdata(85, 1 : Maximal := true) writes one row per degree 1 class of D <= 85 (%o)", #expected));
+             Sprintf("X0DNdata(85, 1) writes one row per degree 1 class of D <= 85 (%o)", #expected));
   TestAssert(forall{r : r in rows | col(r, "level") eq "1" and col(r, "level_radical") eq "1"
                      and StringToInteger(col(r, "genus")) eq Ogg(StringToInteger(col(r, "discB")))},
              "N = 1 rows: level 1, level_radical 1, genus equal to Ogg's formula");
@@ -87,12 +98,30 @@ try
                "rank column of 85.85.1.k is 2");
   TestAssertEq({<col(r, "gerbiness"), col(r, "aut_gerbiness"), col(r, "base_gerbiness")> : r in rows},
                {<"1", "1", "2">}, "N = 1 rows have gerbiness 1 and base_gerbiness 2");
+  TestAssert(forall{r : r in rows | StringToInteger(col(r, "base_genus")) le StringToInteger(col(r, "genus"))},
+             "N = 1 rows: base_genus <= genus");
+  both := [r : r in rows | IsDefined(genera, col(r, "mu_label"))];
+  TestAssert(#both ge 10 and forall{r : r in both | col(r, "base_genus") eq genera[col(r, "mu_label")]},
+             Sprintf("N = 1 rows: base_genus equals the genera tables' (%o classes)", #both));
+  // 57.57.1.1 and 65.65.1.1 have base_genus 1, the other classes of 65 have 0.
+  TestAssertEq([col(r, "base_genus") : r in rows | col(r, "order_label") in {"57", "65"}],
+               ["1", "1", "0", "0"], "base_genus of 57.57.1.1 and 65.65.1.k");
 
-  // By default the maximal orders are left out: 6.30, 10.30, 15.30 only.
+  // N = 1 is in every table: 6, 10, 14, 15 and 6.30, 10.30, 15.30, the N = 1 rows
+  // as in X0DNdata(85, 1).
   _ := X0DNdata(15, 5 : verbose := false, DNBound := 30);
-  L := Split(Read("data/genera-tables/SignatureTableX0DN_15_5.txt"), "\n");
-  TestAssertEq({col(Split(l, "|"), "order_label") : l in L[3..#L]}, {"6.30", "10.30", "15.30"},
-               "X0DNdata(15, 5 : DNBound := 30) writes N = 2..5 only");
+  M := Split(Read("data/genera-tables/SignatureTableX0DN_15_5.txt"), "\n");
+  TestAssertEq(M[1], L[1], "X0DNdata(15, 5) has the header of X0DNdata(85, 1)");
+  TestAssertEq({col(Split(l, "|"), "order_label") : l in M[3..#M]}, {"6", "10", "14", "15", "6.30", "10.30", "15.30"},
+               "X0DNdata(15, 5 : DNBound := 30) writes N = 1..5");
+  TestAssertEq([l : l in M[3..#M] | col(Split(l, "|"), "level") eq "1"],
+               [l : l in L[3..#L] | StringToInteger(col(Split(l, "|"), "discB")) le 15],
+               "the N = 1 rows of X0DNdata(15, 5) are those of X0DNdata(85, 1)");
+  e30 := [Split(l, "|") : l in M[3..#M] | col(Split(l, "|"), "level") ne "1"];
+  TestAssert(#e30 gt 0 and forall{r : r in e30 | IsDefined(genera, col(r, "mu_label"))
+                 and col(r, "base_genus") eq genera[col(r, "mu_label")]
+                 and StringToInteger(col(r, "base_genus")) le StringToInteger(col(r, "genus"))},
+             "N > 1 rows of X0DNdata(15, 5): base_genus equals the genera tables'");
 catch e
   ChangeDirectory(XRHere);
   System("rm -rf " cat XRTmp);
