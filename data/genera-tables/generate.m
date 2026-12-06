@@ -25,7 +25,9 @@ repeat
   l := Gets(f);
   if not IsEof(l) and #l gt 0 and Split(l, "|")[1] eq D then row := Split(l, "|"); end if;
 until IsEof(l) or #row gt 0;
-assert #row gt 0;
+if #row eq 0 then
+  error "generate.m: no order labelled " cat D cat " in quaternion-orders.txt; use its order label there (e.g. \"6\" for the maximal order, not \"6.6\")";
+end if;
 nums := [StringToInteger(x) : x in Split(row[6], "{}, ")];
 dens := [StringToInteger(x) : x in Split(row[7], "{}, ")];
 B := QuaternionAlgebra(lab[1]);

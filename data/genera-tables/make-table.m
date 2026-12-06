@@ -7,5 +7,6 @@ col_desc = {
 
 A copy of gps_shimura_test created before base_genus existed needs the column (type integer), and the new description of ram_data_elts:
 db.gps_shimura_test.add_column('base_genus', 'integer', description=col_desc['base_genus'])
+db.gps_shimura_test.column_description('ram_data_elts', description=col_desc['ram_data_elts'])
 
 then the files are loaded as for quaternion_orders (see data/quaternion-orders/make-table.m), with sep='?'.

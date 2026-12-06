@@ -578,7 +578,9 @@ intrinsic WriteSubgroupsDataToFile(file::IO, subs::SeqEnum[Rec], O::AlgQuatOrd)
           // genus 0: a conic. Genus 1 over a genus 0 base Gamma_mu\H (a conic):
           // X_H has degree fuchsian_index over it, so q-gonality is at most
           // 2*fuchsian_index; we store the weaker 2*index (index >=
-          // fuchsian_index). Over a genus 1 base we know no bound: leave it empty.
+          // fuchsian_index). Over a genus 1 base no bound is stored (Riemann-Roch
+          // on the rational divisor of elliptic points may give one; not
+          // implemented): leave it empty.
           if s`genus eq 0 then
               q_gon_bounds := [1,2];
           elif s`base_genus eq 0 then
@@ -840,6 +842,8 @@ intrinsic EnumerateH(O::AlgQuatOrd,mu::AlgQuatElt,N::RngIntElt : minimal:=false,
         printf "%o ? %o ? %o ? %o ? %o ? %o ? %o ? %o \n", s`genus, s`index, s`order, s`torsion, s`endomorphism_representation, s`AutmuO_norms, s`split, s`generators, sprint(s`ramification_data);
       end for;
       if write eq true then 
+        // Legacy writer: the old 9-column format and old names without -k<k>,
+        // not the format of the shipped data/genera-tables (see generate.m).
         filename:=Sprintf("ShimCurve/data/genera-tables/genera-D%o-deg%o-N%o.m",D,del,N);
         Write(filename,Sprintf("%m;",B));
         Write(filename,Sprintf("%o;",Basis(O)));
