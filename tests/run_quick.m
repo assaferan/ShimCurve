@@ -1,3 +1,8 @@
+// The paths below are relative to the repository root.
+if not OpenTest("tests/runner_helpers.m", "r") then
+  print "Run this file from the root of the ShimCurve repository.";
+  exit 1;
+end if;
 AttachSpec("spec");
 load "tests/test_helpers.m";
 load "tests/runner_helpers.m";

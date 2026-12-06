@@ -31,7 +31,9 @@ error`, ...) other than a failed check's, since Magma skips some erroneous state
 and carries on, and for a file that does not finish. An error that a test catches and
 then prints also counts as a failure. It exits with status 1 if anything failed and 0
 otherwise. The `[SKIP]` line printed by `tests/selftest_helpers.m` checks the skip
-counter and is not counted.
+counter and is not counted. Started from another directory, a runner stops with
+status 1. A test that hangs blocks the run, since there is no timeout, and a test that
+redirects its output with `SetOutputFile` can hide an error from the runner.
 
 `tests/run_all.m` also runs the tests of the PQM-surface code (`code/pqm-surfaces`),
 which need [CHIMP](https://github.com/edgarcosta/CHIMP), Edgar Costa's collection of

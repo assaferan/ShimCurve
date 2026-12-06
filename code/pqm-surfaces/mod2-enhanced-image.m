@@ -4,14 +4,15 @@
 function polredbest_checked(f)
   cmd := Sprintf("u = polredbest(Pol(Vecrev(%o)), 1); print(Vecrev(Vec(u[1])), \";\", Vecrev(Vec(lift(u[2]))))",
                  Coefficients(f));
-  // -f skips ~/.gprc, which could change the output format.
+  // -f skips ~/.gprc, which could change the output format. gp exits 0 after
+  // its own errors, so only a missing gp raises here; 2>&1 keeps gp's error
+  // text for the parse check below, which skips its "  ***" lines.
   try
-    out := Pipe("gp -f -q -D timer=0 -D debugmem=0 -D parisizemax=2000000000", cmd);
+    out := Pipe("gp -f -q -D timer=0 -D debugmem=0 -D parisizemax=2000000000 2>&1", cmd);
   catch e
-    // Exit status 127 means gp was not found; any other status, that it failed.
     error "polredbest could not run PARI/GP's gp (2.9 or later):", e`Object;
   end try;
-  parts := Split(&cat Split(out, "\n"), ";");
+  parts := Split(&cat ([""] cat [l : l in Split(out, "\n") | #l lt 5 or l[1..5] ne "  ***"]), ";");
   error if #parts ne 2, "polredbest via gp failed:", out;
   g := Parent(f)![StringToInteger(c) : c in Split(parts[1], "[], ")];
   a := [StringToRational(c) : c in Split(parts[2], "[], ")];
