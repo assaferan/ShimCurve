@@ -1,7 +1,7 @@
 // CMFLoad below requires downloading the appropriate cmf data (cmfdata.txt)
 
-intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
-    {Outputs data table for the shimura curves X0(D;N), where D a quaternion discriminant and N coprime to D in the box D =< DBound and N <= NBound. One row per class of polarized orders (O, +-mu) of degree 1, labelled by its mu_label discB.discO.1.k; an order with no such class gets no row. Needs ./code/jacobian_decomp/cmfdata.txt.}
+intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true, DNBound:=DBound) -> Any
+    {Outputs data table for the shimura curves X0(D;N), where D a quaternion discriminant and N squarefree and coprime to D, with D <= DBound, N <= NBound and D*N <= DNBound. N = 1 (maximal orders) is covered only when NBound = 1; otherwise N runs over 2..NBound. One row per class of polarized orders (O, +-mu) of degree 1, labelled by its mu_label discB.discO.1.k; an order with no such class gets no row. Needs ./code/jacobian_decomp/cmfdata.txt (see make_cmfdata.py there).}
 
     filename := Sprintf("./data/genera-tables/SignatureTableX0DN_%o_%o.txt", DBound, NBound);
     header := "label|Glabel|all_degree1_points_known|autmuO_norms|bad_primes|base_gerbiness|cm_discriminants|coarse_class|coarse_class_num|coarse_index|coarse_label|coarse_num|conductor|curve_label|deg_mu|dims|discB|discO|fine_label|fine_num|fuchsian_index|galEnd|generators|genus|genus_minus_rank|gerbiness|aut_gerbiness|has_obstruction|index|is_coarse|is_split|lattice_labels|lattice_x|level|level_is_squarefree|level_radical|level_is_prime|level_is_prime_power|log_conductor|models|mu_label|mults|name|newforms|nu2|nu3|nu4|nu6|num_bad_primes|num_known_degree1_noncm_points|num_known_degree1_points|obstructions|order_label|parents|parents_conj|pointless|power|psl2label|q_gonality|q_gonality_bounds|qbar_gonality|qbar_gonality_bounds|ram_data_elts|rank|reductions|scalar_label|simple|squarefree|torsion|trace_hash|traces\n";
@@ -112,7 +112,9 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
         // we want N that are coprime to D and square-free.
         for N in [N : N in [1..NBound] | GCD(D,N) eq 1] do
             if (Gcd(D,N) gt 1) or (not IsSquarefree(N)) then continue; end if; // D and N are artificially coprime, local ideal theory is simpler when N is squarefree
-            if (D*N gt 400) or (N eq 1) then continue; end if; // a bound that we artificially impose
+            // Maximal orders form their own table (NBound = 1), as in the shipped
+            // SignatureTableX0DN_1000_1.txt and SignatureTableX0DN_400_400.txt.
+            if (D*N gt DNBound) or (N eq 1 and NBound gt 1) then continue; end if;
             if verbose then printf "D = %o, N = %o\n", D, N; end if;
             ord_label := N eq 1 select Sprintf("%o", D) else Sprintf("%o.%o", D, D*N);
             if IsDefined(ord_data, ord_label) then
@@ -177,7 +179,9 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
                 gerbiness := AutGerbiness(O, mu);
                 // K is an extension of ker(f) by K meet O^x = <-1>, so #K = 2 * gerbiness.
                 base_gerbiness := 2 * gerbiness;
-                aut_gerbiness := 1;
+                // Equal to gerbiness (asserted in enumerate-H.m). Both are 1 here: S^x
+                // is larger than {+-1} only if D*N is 1 or 3, and D*N >= 6.
+                aut_gerbiness := gerbiness;
                 has_obstruction:="\\N";
                 index:=size_AutmuO;
                 is_coarse:="F";
@@ -186,7 +190,7 @@ intrinsic X0DNdata(DBound::RngIntElt, NBound::RngIntElt : verbose:=true) -> Any
                 lattice_x:="\\N";
                 level:=N;
                 level_is_squarefree:=IsSquarefree(N) select "T" else "F";
-                level_radical:=&*PrimeDivisors(N);
+                level_radical:=&*[Integers() | p : p in PrimeDivisors(N)]; // 1 for N = 1
                 level_is_prime := IsPrime(N) select "T" else "F";
                 level_is_prime_power := (N gt 1 and IsPrimePower(N)) select "T" else "F";
                 log_conductor:="\\N";
