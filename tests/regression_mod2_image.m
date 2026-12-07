@@ -15,6 +15,7 @@ else
 
   // timing_steps:=true prints cumulative CPU after each phase of Mod2GaloisMapPQM (locate stalls).
   GalM, mapM, rho2, O := EnhancedRepresentationMod2PQM(X : prec := 30, timing_steps := true);
+  TestAssert(MapIsHomomorphism(rho2 : injective := true), "rho_enhanced is an injective homomorphism");
   rho2_image_gens := [ rho2(a) : a in Generators(GalM) ];
   rho2_image_GL4gens := [ GL(4,2)!EnhancedElementInGL4modN(a, 2) : a in rho2_image_gens ];
   rho2_image_GL4grp := sub< GL(4,2) | rho2_image_GL4gens >;
