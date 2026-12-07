@@ -26,4 +26,19 @@ else
   X := SimplifiedModel(HyperellipticCurve([-x^5+4*x^4-10*x^3+8*x^2-2*x, 0]));
   G, m, rho := EndomorphismRepresentationPQM(X);
   TestAssert(#G eq 4 and not IsCyclic(G), "EndomorphismRepresentationPQM: Gal(L/Q) is C2^2 on PQM6_1");
+
+  // X1(13): simple over Q with Gal(L/Q) = C6, but geometric End is M2(Q), not
+  // a division algebra, so it must be refused before the cyclic-order error.
+  X := SimplifiedModel(HyperellipticCurve(x^6-2*x^5+x^4-2*x^3+6*x^2-4*x+1));
+  msg := "";
+  try
+    _ := EndomorphismRepresentationPQM(X);
+  catch e
+    msg := e`Object;
+  end try;
+  // Magma inserts a newline where it wraps the message; collapse whitespace.
+  msg := Join(Split(msg, " \n"), " ");
+  TestAssert(Position(msg, "division quaternion algebra") gt 0
+             and Position(msg, "M2(Q)") gt 0,
+    "EndomorphismRepresentationPQM: X1(13) is refused as not having QM by a division algebra");
 end if;
