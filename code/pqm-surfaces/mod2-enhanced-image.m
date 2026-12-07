@@ -306,12 +306,11 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
  //X:=C;
  intrinsic EndomorphismRepresentationPQM(X::CrvHyp : prec:=30,endo_prec:=500, quaternionorder:=[]) -> Any
   {The Galois action on O is inferred here, not computed, and can be wrong:
-   for cyclic Gal(L) of order other than 4 or 6 it sends Gal(L).1 to the one
-   of w_mu, w_chi, w_mu*w_chi whose square has the squarefree discriminant of
-   End over Q. Otherwise it matches generators of maximal cyclic subgroups to
-   w_mu, w_chi by the endomorphism fields of their fixed fields; this includes
-   cyclic Gal(L) of order 4 or 6, whose map Gal(L).1 :-> w_mu is built and
-   then overwritten.
+   for Gal(L) of order 2 it sends Gal(L).1 to the first of w_mu, w_chi,
+   w_mu*w_chi whose square has the squarefree discriminant of End over Q.
+   Otherwise it matches generators of maximal cyclic subgroups to w_mu, w_chi
+   by the endomorphism fields of their fixed fields. Any other cyclic Gal(L)
+   does not occur over Q and raises an error.
    EnhancedRepresentationMod2PQM does not use it.}
 
   if Type(quaternionorder) ne AlgQuatOrd then
@@ -346,33 +345,30 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   wchi:=[ a : a in Generators(Domain(AutFull)) | Sprint(a) eq "w_chi" ][1];
   wmu:=[ a : a in Generators(Domain(AutFull)) | Sprint(a) eq "w_mu" ][1];  
 
-  if IsCyclic(GalL) then 
-    if #GalL in [4,6] then 
-      sigma_mu:=GalL.1;
-      elts:= [ <sigma_mu^l, wmu^l> : l in [0..#GalL/2-1] ];
-      galmap_init:=map< GalL -> Domain(AutFull) | elts >;
-      endomorphism_rep := galmap_init*AutFull;
-      assert MapIsHomomorphism(endomorphism_rep);
-    else
-      Kprec:=BaseNumberFieldExtra(DefiningPolynomial(L),endo_prec);
-      Kprec:=RationalsExtra(endo_prec);
-      XK:=ChangeRing(X,Kprec);
-      A1,A2,A3:=HeuristicEndomorphismAlgebra(XK);
-      tr,E:=IsNumberField(A2);
-      assert tr;
-      assert Degree(E) le 2;
-      exists(elt){ elt : elt in [wmu,wchi,wmu*wchi] | SquarefreeFactorization(Discriminant(E)) eq SquarefreeFactorization(Rationals()!((AutFull(elt)^2)`element)) };
+  if IsCyclic(GalL) then
+    // Over Q a cyclic Gal(L/Q) is C2 (Dieulefait-Rotger, On abelian surfaces
+    // with potential quaternionic multiplication, Thm 1.2); the map below
+    // assumes order 2.
+    error if #GalL ne 2,
+      Sprintf("EndomorphismRepresentationPQM: Gal(L/Q) is cyclic of order %o, which should not occur over Q", #GalL);
+    Kprec:=BaseNumberFieldExtra(DefiningPolynomial(L),endo_prec);
+    Kprec:=RationalsExtra(endo_prec);
+    XK:=ChangeRing(X,Kprec);
+    A1,A2,A3:=HeuristicEndomorphismAlgebra(XK);
+    tr,E:=IsNumberField(A2);
+    assert tr;
+    assert Degree(E) le 2;
+    exists(elt){ elt : elt in [wmu,wchi,wmu*wchi] | SquarefreeFactorization(Discriminant(E)) eq SquarefreeFactorization(Rationals()!((AutFull(elt)^2)`element)) };
 
-      sigma_elt := GalL.1;
-      aut_elt:=autsL!FieldAutomorphism(L,GalLmap(sigma_elt));
-      elts:= [ <aut_elt^l, elt^l> : l in [0,1] ];
-      galmap_init:=map< autsL -> Domain(AutFull) | elts >;
-      GalLmap2:=map< GalL -> autsL | mp :-> autsL!FieldAutomorphism(L,GalLmap(mp)) >;
-      endomorphism_rep := GalLmap2*galmap_init*AutFull;
+    sigma_elt := GalL.1;
+    aut_elt:=autsL!FieldAutomorphism(L,GalLmap(sigma_elt));
+    elts:= [ <aut_elt^l, elt^l> : l in [0,1] ];
+    galmap_init:=map< autsL -> Domain(AutFull) | elts >;
+    GalLmap2:=map< GalL -> autsL | mp :-> autsL!FieldAutomorphism(L,GalLmap(mp)) >;
+    endomorphism_rep := GalLmap2*galmap_init*AutFull;
 
-      assert MapIsHomomorphism(endomorphism_rep);
-      return GalL, GalLmap2, endomorphism_rep, O;
-    end if;
+    assert MapIsHomomorphism(endomorphism_rep);
+    return GalL, GalLmap2, endomorphism_rep, O;
   end if;
 
   tr,muchi:=IsTwisting(O,mu);
