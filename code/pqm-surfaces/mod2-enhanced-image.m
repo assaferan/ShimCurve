@@ -42,7 +42,8 @@ function galois_action_on_O(BPM, homology, Gal, galmap, M, embC, prec)
   dist := [ Abs(Evaluate(r, embC : Precision := prec) - z) : r in cands ];
   eps := 10^(-(prec div 3));
   error if #cands ne Degree(K) or #[ d : d in dist | d lt eps ] ne 1,
-    "galois_action_on_O: cannot place the endomorphism field in M at precision", prec;
+    Sprintf("galois_action_on_O: cannot place the endomorphism field in M: %o roots in M of a degree %o field (it is not normal or not a subfield of M), or no unique closest one at precision %o",
+            #cands, Degree(K), prec);
   rK := cands[Index(dist, Min(dist))];
   e := hom< K -> M | rK >;
   rootsK := [ r[1] : r in Roots(DefiningPolynomial(K), K) ];
@@ -305,8 +306,12 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
  //X:=C;
  intrinsic EndomorphismRepresentationPQM(X::CrvHyp : prec:=30,endo_prec:=500, quaternionorder:=[]) -> Any
   {The Galois action on O is inferred here, not computed, and can be wrong:
-   for cyclic Gal(L) of order 4 or 6 it sends Gal(L).1 to w_mu, otherwise it
-   matches generators to w_mu, w_chi by the endomorphism fields of fixed fields.
+   for cyclic Gal(L) of order other than 4 or 6 it sends Gal(L).1 to the one
+   of w_mu, w_chi, w_mu*w_chi whose square has the squarefree discriminant of
+   End over Q. Otherwise it matches generators of maximal cyclic subgroups to
+   w_mu, w_chi by the endomorphism fields of their fixed fields; this includes
+   cyclic Gal(L) of order 4 or 6, whose map Gal(L).1 :-> w_mu is built and
+   then overwritten.
    EnhancedRepresentationMod2PQM does not use it.}
 
   if Type(quaternionorder) ne AlgQuatOrd then
@@ -427,13 +432,14 @@ end intrinsic;
 
 
 
-intrinsic EnhancedRepresentationMod2PQM(X::CrvHyp : prec:=30, timing_steps:=false) -> Any 
+intrinsic EnhancedRepresentationMod2PQM(X::CrvHyp : prec:=30, endo_prec:=500, timing_steps:=false) -> Any 
   {return 1. the Galois group of the compositum of the two torsion field and the endomorphism field
           2. A map from the Galois group in S_n to automorphisms of the field
           3. the enhanced representation as a map from the permutation group in 1 to elements of the enhanced semidirect product.
           4. the endomorphism ring
           5. the Galois action on O, as the fifth value of Mod2GaloisMapPQM
    The Galois action on O is computed by Mod2GaloisMapPQM.
+   endo_prec is ignored; it is kept so that callers passing it do not break.
    Pass timing_steps:=true to print cumulative CPU checkpoints inside Mod2GaloisMapPQM.}
 
   te := Cputime();
