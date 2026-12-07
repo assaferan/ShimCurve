@@ -58,7 +58,9 @@ function galois_action_on_O(BPM, homology, Gal, galmap, M, embC, prec)
     rows := [];
     for B in A do
       sigB := Matrix(K, Nrows(B), Ncols(B), [ sig(c) : c in Eltseq(B) ]);
-      Append(~rows, Solution(Abasis, Vector(Rationals(), flat(sigB))));
+      ok, row := IsConsistent(Abasis, Vector(Rationals(), flat(sigB)));
+      error if not ok, "galois_action_on_O: a Galois conjugate is not in the span of the endomorphism basis";
+      Append(~rows, row);
     end for;
     S := Matrix(rows);
     error if not IsCoercible(MZ4, S), "galois_action_on_O: a Galois conjugate is not in O";
@@ -77,11 +79,13 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   Returns, in order:
     1. Gal, the Galois group of the compositum M of the 2-torsion field and
        the endomorphism field, as a permutation group;
-    2. map, from Gal to automorphisms of M;
+    2. map, from Gal to automorphisms of M. The action is a right action:
+       map(g*h) = map(h) o map(g), i.e. g acts first (asserted below);
     3. enhancedmap, the map Gal --> (O/2)^x above;
     4. O, the endomorphism ring;
     5. endoaction, the Galois action on O: sigma :-> S, an integer matrix with
-       sigma(b_i) = sum_j S[i,j] b_j for the basis b_i of O. It is computed
+       sigma(b_i) = sum_j S[i,j] b_j for the basis b_i of O. Being induced by
+       the right action in 2, S(g*h) = S(g)*S(h). It is computed
        only when GaloisAction:=true (it algebraises the endomorphisms with
        CHIMP, which costs time and can raise); otherwise it is false.
    Optional timing_steps:=true prints cumulative CPU time after each major step (for locating stalls).}
@@ -426,7 +430,7 @@ end intrinsic;
 intrinsic EnhancedRepresentationMod2PQM(X::CrvHyp : prec:=30, timing_steps:=false) -> Any 
   {return 1. the Galois group of the compositum of the two torsion field and the endomorphism field
           2. A map from the Galois group in S_n to automorphisms of the field
-          3. the enhanced representation as a map from automorphisms of the field to elements of the enhanced semidirect product.
+          3. the enhanced representation as a map from the permutation group in 1 to elements of the enhanced semidirect product.
           4. the endomorphism ring
           5. the Galois action on O, as the fifth value of Mod2GaloisMapPQM
    The Galois action on O is computed by Mod2GaloisMapPQM.
