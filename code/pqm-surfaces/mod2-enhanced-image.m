@@ -51,7 +51,8 @@ function galois_action_on_O(BPM, homology, Gal, galmap, M, embC, prec)
   pairs := [];
   for s in Gal do
     t := [ r : r in rootsK | e(r) eq galmap(s)(rK) ];
-    assert #t eq 1;
+    error if #t ne 1,
+      "galois_action_on_O: cannot match a Galois conjugate of the endomorphism field generator";
     sig := hom< K -> K | t[1] >;
     // Row i of S: the coordinates of sig(A_i) in the basis A.
     rows := [];
@@ -299,8 +300,9 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
  //R<x> := PolynomialRing(Rationals()); C := HyperellipticCurve(R![-1, 5, -8, 4, -1, 1], R![]);
  //X:=C;
  intrinsic EndomorphismRepresentationPQM(X::CrvHyp : prec:=30,endo_prec:=500, quaternionorder:=[]) -> Any
-  {The Galois action on O is inferred here from the endomorphism fields of
-   the fixed fields of cyclic subgroups, not computed, and can be wrong;
+  {The Galois action on O is inferred here, not computed, and can be wrong:
+   for cyclic Gal(L) of order 4 or 6 it sends Gal(L).1 to w_mu, otherwise it
+   matches generators to w_mu, w_chi by the endomorphism fields of fixed fields.
    EnhancedRepresentationMod2PQM does not use it.}
 
   if Type(quaternionorder) ne AlgQuatOrd then
@@ -421,13 +423,13 @@ end intrinsic;
 
 
 
-intrinsic EnhancedRepresentationMod2PQM(X::CrvHyp : prec:=30,endo_prec := 500, timing_steps:=false) -> Any 
+intrinsic EnhancedRepresentationMod2PQM(X::CrvHyp : prec:=30, timing_steps:=false) -> Any 
   {return 1. the Galois group of the compositum of the two torsion field and the endomorphism field
           2. A map from the Galois group in S_n to automorphisms of the field
           3. the enhanced representation as a map from automorphisms of the field to elements of the enhanced semidirect product.
           4. the endomorphism ring
           5. the Galois action on O, as the fifth value of Mod2GaloisMapPQM
-   The Galois action on O is computed by Mod2GaloisMapPQM; endo_prec is no longer used.
+   The Galois action on O is computed by Mod2GaloisMapPQM.
    Pass timing_steps:=true to print cumulative CPU checkpoints inside Mod2GaloisMapPQM.}
 
   te := Cputime();
