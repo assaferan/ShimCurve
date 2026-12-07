@@ -1,34 +1,19 @@
+// The paths below are relative to the repository root.
+if not OpenTest("tests/runner_helpers.m", "r") then
+  print "Run this file from the root of the ShimCurve repository.";
+  exit 1;
+end if;
 AttachSpec("spec");
 load "tests/test_helpers.m";
+load "tests/runner_helpers.m";
 
-TestReset();
-print "";
-print "Running tests/smoke_intrinsics.m";
-load "tests/smoke_intrinsics.m";
-
-print "";
-print "Running tests/regression_enumerateH_small.m";
-load "tests/regression_enumerateH_small.m";
-
-print "";
-print "Running tests/regression_polarized_element.m";
-load "tests/regression_polarized_element.m";
-
-print "";
-print "Running tests/regression_gerbiness.m";
-load "tests/regression_gerbiness.m";
-
-print "";
-print "Running tests/regression_aut_mu_O.m";
-load "tests/regression_aut_mu_O.m";
-
-print "";
-print "Running tests/data_roundtrip.m";
-load "tests/data_roundtrip.m";
-
-print "";
-printf "Quick test run complete: %o failure(s), %o skip(s)\n", TestFailureCount(), TestSkipCount();
-
-if TestFailureCount() gt 0 then
-  error Sprintf("ShimCurve quick tests failed with %o failure(s).", TestFailureCount());
-end if;
+// Each file runs in its own magma process (tests/runner_helpers.m).
+TestRestoreCounts([0, 0, 0]);
+RunTestFile("tests/selftest_helpers.m", "");
+RunTestFile("tests/smoke_intrinsics.m", "");
+RunTestFile("tests/regression_enumerateH_small.m", "");
+RunTestFile("tests/regression_polarized_element.m", "");
+RunTestFile("tests/regression_gerbiness.m", "");
+RunTestFile("tests/regression_aut_mu_O.m", "");
+RunTestFile("tests/data_roundtrip.m", "");
+FinishTestRun("Quick test run");

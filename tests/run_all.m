@@ -1,39 +1,32 @@
-AttachSpec("spec");
-AttachSpec("../CHIMP/CHIMP.spec");
-load "tests/test_helpers.m";
-
-TestReset();
-print "";
-print "Running tests/smoke_intrinsics.m";
-load "tests/smoke_intrinsics.m";
-
-print "";
-print "Running tests/regression_enumerateH_small.m";
-load "tests/regression_enumerateH_small.m";
-
-print "";
-print "Running tests/regression_polarized_element.m";
-load "tests/regression_polarized_element.m";
-
-print "";
-print "Running tests/regression_gerbiness.m";
-load "tests/regression_gerbiness.m";
-
-print "";
-print "Running tests/regression_aut_mu_O.m";
-load "tests/regression_aut_mu_O.m";
-
-print "";
-print "Running tests/data_roundtrip.m";
-load "tests/data_roundtrip.m";
-
-print "";
-print "Running tests/regression_mod2_image.m";
-load "tests/regression_mod2_image.m";
-
-print "";
-printf "Test run complete: %o failure(s), %o skip(s)\n", TestFailureCount(), TestSkipCount();
-
-if TestFailureCount() gt 0 then
-  error Sprintf("ShimCurve tests failed with %o failure(s).", TestFailureCount());
+// The paths below are relative to the repository root.
+if not OpenTest("tests/runner_helpers.m", "r") then
+  print "Run this file from the root of the ShimCurve repository.";
+  exit 1;
 end if;
+AttachSpec("spec");
+load "tests/test_helpers.m";
+load "tests/runner_helpers.m";
+// CHIMP (README, "Tests") is optional: without it the tests that need it are
+// skipped and counted. Only the child processes attach it; AttachSpec does not
+// raise on a spec whose submodules are missing, so tests/chimp_available.m
+// probes for the intrinsics instead.
+chimp_spec := GetEnv("CHIMP_SPEC");
+if chimp_spec eq "" then
+  chimp_spec := "../CHIMP/CHIMP.spec";
+end if;
+if not OpenTest(chimp_spec, "r") then
+  printf "CHIMP spec %o not found; CHIMP tests will be skipped\n", chimp_spec;
+  chimp_spec := "";
+end if;
+
+// Each file runs in its own magma process (tests/runner_helpers.m).
+TestRestoreCounts([0, 0, 0]);
+RunTestFile("tests/selftest_helpers.m", chimp_spec);
+RunTestFile("tests/smoke_intrinsics.m", chimp_spec);
+RunTestFile("tests/regression_enumerateH_small.m", chimp_spec);
+RunTestFile("tests/regression_polarized_element.m", chimp_spec);
+RunTestFile("tests/regression_gerbiness.m", chimp_spec);
+RunTestFile("tests/regression_aut_mu_O.m", chimp_spec);
+RunTestFile("tests/data_roundtrip.m", chimp_spec);
+RunTestFile("tests/regression_mod2_image.m", chimp_spec);
+FinishTestRun("Test run");
