@@ -1,3 +1,28 @@
+// CHIMP's Polredbest runs gp with its default 8 MB stack and returns 0 when
+// polredbest overflows it, as on the degree-48 compositum below. Let the
+// stack grow, and check that the answer defines the same field as f.
+function polredbest_checked(f)
+  cmd := Sprintf("u = polredbest(Pol(Vecrev(%o)), 1); print(Vecrev(Vec(u[1])), \";\", Vecrev(Vec(lift(u[2]))))",
+                 Coefficients(f));
+  // -f skips ~/.gprc, which could change the output format. gp exits 0 after
+  // its own errors, so only a missing gp raises here; 2>&1 keeps gp's error
+  // text for the parse check below, which skips its "  ***" lines.
+  try
+    out := Pipe("gp -f -q -D timer=0 -D debugmem=0 -D parisizemax=2000000000 2>&1", cmd);
+  catch e
+    error "polredbest could not run PARI/GP's gp (2.9 or later):", e`Object;
+  end try;
+  parts := Split(&cat ([""] cat [l : l in Split(out, "\n") | #l lt 5 or l[1..5] ne "  ***"]), ";");
+  error if #parts ne 2, "polredbest via gp failed:", out;
+  g := Parent(f)![StringToInteger(c) : c in Split(parts[1], "[], ")];
+  a := [StringToRational(c) : c in Split(parts[2], "[], ")];
+  error if Degree(g) ne Degree(f) or #a gt Degree(g), "polredbest via gp returned", out;
+  K := NumberField(g : Check := false);
+  error if Evaluate(f, K!(a cat [0 : i in [#a+1..Degree(g)]])) ne 0,
+        "polredbest via gp returned a polynomial not defining the same field";
+  return g;
+end function;
+
 
 
 intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false) -> Any 
@@ -34,16 +59,16 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false) -> Any
 
   //We just use Polredbest since combining with Polredabs often runs out of memory.
 	QA2:=SplittingField(f);
-  QA2:=NumberField(Polredbest(DefiningPolynomial(QA2)));
+  QA2:=NumberField(polredbest_checked(DefiningPolynomial(QA2)));
   if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] QA2 = splitting field of f (deg %o)\n", Cputime(t0), Degree(QA2); end if;
 
 	L:=HeuristicEndomorphismFieldOfDefinition(X);
-  L:=NumberField(Polredbest(DefiningPolynomial(L)));
+  L:=NumberField(polredbest_checked(DefiningPolynomial(L)));
   if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] Endomorphism field L ready (deg %o)\n", Cputime(t0), Degree(L); end if;
 
 	M:=Compositum(QA2,L);
   Mdef:=DefiningPolynomial(M);
-  Mdefred:=Polredbest(Mdef);
+  Mdefred:=polredbest_checked(Mdef);
   M:=NumberField(Mdefred);
   if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] Compositum M ready (deg %o)\n", Cputime(t0), Degree(M); end if;
 
