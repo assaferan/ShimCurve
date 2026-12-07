@@ -28,13 +28,13 @@ end function;
 // Gal(M) to their entries, through the embedding of their field K into M that
 // agrees with embC. Returns sigma :-> S with sigma(A_i) = sum_j S[i,j] A_j.
 function galois_action_on_O(BPM, homology, Gal, galmap, M, embC, prec)
-  Z4 := MatrixRing(Integers(), 4);
+  MZ4 := MatrixRing(Integers(), 4);
   gens := GeometricEndomorphismRepresentation(BPM, RationalsExtra(prec));
   error if [ ChangeRing(g[2], Rationals()) : g in gens ] ne homology,
     "galois_action_on_O: the algebraised endomorphisms are not the basis of O";
   K := BaseRing(gens[1][1]);
   if Type(K) eq FldRat or Degree(K) eq 1 then
-    return map< Gal -> Z4 | s :-> Z4!1 >;
+    return map< Gal -> MZ4 | s :-> MZ4!1 >;
   end if;
   A := [ g[1] : g in gens ];
   z := EmbedExtra(K.1);
@@ -53,23 +53,36 @@ function galois_action_on_O(BPM, homology, Gal, galmap, M, embC, prec)
     t := [ r : r in rootsK | e(r) eq galmap(s)(rK) ];
     assert #t eq 1;
     sig := hom< K -> K | t[1] >;
-    S := Matrix([ Solution(Abasis, Vector(Rationals(), flat(Matrix(K, Nrows(B), Ncols(B), [ sig(c) : c in Eltseq(B) ])))) : B in A ]);
-    error if not IsCoercible(Z4, S), "galois_action_on_O: a Galois conjugate is not in O";
-    Append(~pairs, <s, Z4!S>);
+    // Row i of S: the coordinates of sig(A_i) in the basis A.
+    rows := [];
+    for B in A do
+      sigB := Matrix(K, Nrows(B), Ncols(B), [ sig(c) : c in Eltseq(B) ]);
+      Append(~rows, Solution(Abasis, Vector(Rationals(), flat(sigB))));
+    end for;
+    S := Matrix(rows);
+    error if not IsCoercible(MZ4, S), "galois_action_on_O: a Galois conjugate is not in O";
+    Append(~pairs, <s, MZ4!S>);
   end for;
-  return map< Gal -> Z4 | pairs >;
+  return map< Gal -> MZ4 | pairs >;
 end function;
 
-intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false) -> Any 
+intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisAction:=false) -> Any 
   {Given X/F such that Jac(X) is a PQM surface, the 2-torsion 
   A[2] is free of rank 1 as an O/2-module. Let Q be an O/2-basis element. 
   Then we can write Q^sigma = a_sigma * Q for any sigma \in GalF. We return the map 
             GalF --> (O/2)^x,   sigma |--> a_sigma   
   where it factors through adjoining the 2-torsion field 
   and the endomorphism field to F.
-  Also returns Gal, the map from Gal to automorphisms of the compositum, O, and
-  the Galois action on O: sigma :-> S, an integer matrix with
-  sigma(b_i) = sum_j S[i,j] b_j for the basis b_i of O.
+  Returns, in order:
+    1. Gal, the Galois group of the compositum M of the 2-torsion field and
+       the endomorphism field, as a permutation group;
+    2. map, from Gal to automorphisms of M;
+    3. enhancedmap, the map Gal --> (O/2)^x above;
+    4. O, the endomorphism ring;
+    5. endoaction, the Galois action on O: sigma :-> S, an integer matrix with
+       sigma(b_i) = sum_j S[i,j] b_j for the basis b_i of O. It is computed
+       only when GaloisAction:=true (it algebraises the endomorphisms with
+       CHIMP, which costs time and can raise); otherwise it is false.
    Optional timing_steps:=true prints cumulative CPU time after each major step (for locating stalls).}
 
   t0 := Cputime();
@@ -270,8 +283,11 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false) -> Any
   //enhancedmap:=map< Gal -> Omod2_elts | sigma :-> 
   //Omod2_elts[[ i : i in [1..#twotorsion_points] | IsCoercible(Latendo,Eltseq(RealVector(twotorsion_points[i] - 1/2*(P1)*AbelJacobi(XR![Evaluate(map(sigma)(frootsM[2]),embC),0])))) ][1]] >;
 
-  if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] Galois action on O ...\n", Cputime(t0); end if;
-  endoaction := galois_action_on_O(BPM, endosM4, Gal, map, M, embC, prec);
+  endoaction := false;
+  if GaloisAction then
+    if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] Galois action on O ...\n", Cputime(t0); end if;
+    endoaction := galois_action_on_O(BPM, endosM4, Gal, map, M, embC, prec);
+  end if;
   if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] finished Mod2GaloisMapPQM\n", Cputime(t0); end if;
   return Gal,map,enhancedmap,O,endoaction;
  end intrinsic;
@@ -284,8 +300,8 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false) -> Any
  //X:=C;
  intrinsic EndomorphismRepresentationPQM(X::CrvHyp : prec:=30,endo_prec:=500, quaternionorder:=[]) -> Any
   {The Galois action on O is inferred here from the endomorphism fields of
-   the fixed fields of cyclic subgroups, not computed, and can be wrong
-   (assaferan/ShimCurve#19); EnhancedRepresentationMod2PQM does not use it.}
+   the fixed fields of cyclic subgroups, not computed, and can be wrong;
+   EnhancedRepresentationMod2PQM does not use it.}
 
   if Type(quaternionorder) ne AlgQuatOrd then
     CC:=ComplexField(prec);
@@ -410,11 +426,12 @@ intrinsic EnhancedRepresentationMod2PQM(X::CrvHyp : prec:=30,endo_prec := 500, t
           2. A map from the Galois group in S_n to automorphisms of the field
           3. the enhanced representation as a map from automorphisms of the field to elements of the enhanced semidirect product.
           4. the endomorphism ring
+          5. the Galois action on O, as the fifth value of Mod2GaloisMapPQM
    The Galois action on O is computed by Mod2GaloisMapPQM; endo_prec is no longer used.
    Pass timing_steps:=true to print cumulative CPU checkpoints inside Mod2GaloisMapPQM.}
 
   te := Cputime();
-  Galgrp2,Galmap2,mod2map,O1,endoaction:=Mod2GaloisMapPQM(X : prec:=prec, timing_steps:=timing_steps);
+  Galgrp2,Galmap2,mod2map,O1,endoaction:=Mod2GaloisMapPQM(X : prec:=prec, timing_steps:=timing_steps, GaloisAction:=true);
 
   //Oenh multiplies <w1,x1>*<w2,x2> = <w1*w2, w2^-1*x1*w2*x2>, so sigma must go to
   //the w with w^-1*b*w = sigma(b) for b in O, i.e. b_i*w = w*sum_j S[i,j]*b_j.
@@ -437,7 +454,7 @@ intrinsic EnhancedRepresentationMod2PQM(X::CrvHyp : prec:=30,endo_prec := 500, t
 
   assert MapIsHomomorphism(rho_enhanced : injective:=true);
   if timing_steps then printf "[EnhancedRepresentationMod2PQM +%os cpu] finished (rho_enhanced built)\n", Cputime(te); end if;
-  return Galgrp2, Galmap2, rho_enhanced, O1;
+  return Galgrp2, Galmap2, rho_enhanced, O1, endoaction;
 end intrinsic;
   
 

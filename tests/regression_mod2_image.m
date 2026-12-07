@@ -14,8 +14,13 @@ else
   X := HyperellipticCurve(f);
 
   // timing_steps:=true prints cumulative CPU after each phase of Mod2GaloisMapPQM (locate stalls).
-  GalM, mapM, rho2, O := EnhancedRepresentationMod2PQM(X : prec := 30, timing_steps := true);
-  TestAssert(MapIsHomomorphism(rho2 : injective := true), "rho_enhanced is an injective homomorphism");
+  GalM, mapM, rho2, O, act := EnhancedRepresentationMod2PQM(X : prec := 30, timing_steps := true);
+  // Pin the direction of the Galois action on O: a reversed or transposed
+  // convention (S^-1, S^T) is an anti-homomorphism and fails the first check.
+  TestAssert(forall{ <g, h> : g, h in GalM | act(g*h) eq act(g)*act(h) },
+    "Galois action on O is a homomorphism");
+  TestAssert(exists{ <g, h> : g, h in GalM | act(g)*act(h) ne act(h)*act(g) },
+    "Galois action on O is non-abelian");
   rho2_image_gens := [ rho2(a) : a in Generators(GalM) ];
   rho2_image_GL4gens := [ GL(4,2)!EnhancedElementInGL4modN(a, 2) : a in rho2_image_gens ];
   rho2_image_GL4grp := sub< GL(4,2) | rho2_image_GL4gens >;
