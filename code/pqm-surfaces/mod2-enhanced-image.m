@@ -308,11 +308,12 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   {X/Q must have potential QM: its geometric End is an order O in a division
    quaternion algebra B over Q; a split B (geometric End M2(Q)) is an error.
    The Galois action on O is inferred here, not computed, and can be wrong:
-   for Gal(L) of order 2 it sends Gal(L).1 to the first of w_mu, w_chi,
+   for Gal(L) of order 2 it sends Gal(L).1 to an element of w_mu, w_chi,
    w_mu*w_chi whose square has the squarefree discriminant of End over Q.
    For non-cyclic Gal(L) it matches generators of maximal cyclic subgroups to
    w_mu, w_chi by the endomorphism fields of their fixed fields. Any other
-   cyclic Gal(L) contradicts Dieulefait-Rotger Prop 1.3 and raises an error.
+   cyclic Gal(L) contradicts the proof of Dieulefait-Rotger Prop 1.3, which
+   uses that B is not M2(Q), and raises an error.
    EnhancedRepresentationMod2PQM does not use it.}
 
   divmsg := "EndomorphismRepresentationPQM: needs potential QM by a division quaternion algebra, but the geometric endomorphism algebra is M2(Q)";
@@ -324,7 +325,7 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
     tr, B2Q := IsQuaternionAlgebra(B2);
     assert tr;
     // IsQuaternionAlgebra also accepts M2(Q); the cyclic case below needs B
-    // to be a division algebra (Dieulefait-Rotger Prop 1.3).
+    // to be a division algebra (the proof of Dieulefait-Rotger Prop 1.3).
     error if IsMatrixRing(B2Q), divmsg;
 
     endos:=HeuristicEndomorphismRepresentation( X : CC:=true);
@@ -356,10 +357,10 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   if IsCyclic(GalL) then
     // Gal(L/Q) acts faithfully on B by conjugation; if cyclic of order n, by w,
     // then End_Q(A) (x) Q = Q(w) (B if n = 1), imaginary quadratic for n >= 3 as
-    // w/wbar is a primitive n-th root of 1. B division makes A/Q simple, and
-    // then Dieulefait-Rotger Prop 1.3 allows only Q or real quadratic: n = 2.
+    // w/wbar is a primitive n-th root of 1. The proof of Dieulefait-Rotger
+    // Prop 1.3, which uses B not M2(Q), allows only Q or real quadratic: n = 2.
     error if #GalL ne 2,
-      Sprintf("EndomorphismRepresentationPQM: Gal(L/Q) is cyclic of order %o, impossible for A/Q with potential QM by a division quaternion algebra (Dieulefait-Rotger Prop 1.3)", #GalL);
+      Sprintf("EndomorphismRepresentationPQM: Gal(L/Q) is cyclic of order %o, impossible for A/Q with potential QM by a division quaternion algebra (proof of Dieulefait-Rotger Prop 1.3)", #GalL);
     Kprec:=BaseNumberFieldExtra(DefiningPolynomial(L),endo_prec);
     Kprec:=RationalsExtra(endo_prec);
     XK:=ChangeRing(X,Kprec);
