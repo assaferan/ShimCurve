@@ -305,21 +305,28 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
  //R<x> := PolynomialRing(Rationals()); C := HyperellipticCurve(R![-1, 5, -8, 4, -1, 1], R![]);
  //X:=C;
  intrinsic EndomorphismRepresentationPQM(X::CrvHyp : prec:=30,endo_prec:=500, quaternionorder:=[]) -> Any
-  {The Galois action on O is inferred here, not computed, and can be wrong:
-   for cyclic Gal(L) of order other than 4 or 6 it sends Gal(L).1 to the one
-   of w_mu, w_chi, w_mu*w_chi whose square has the squarefree discriminant of
-   End over Q. Otherwise it matches generators of maximal cyclic subgroups to
-   w_mu, w_chi by the endomorphism fields of their fixed fields; this includes
-   cyclic Gal(L) of order 4 or 6, whose map Gal(L).1 :-> w_mu is built and
-   then overwritten.
+  {X/Q must have potential QM: its geometric End is an order O in a division
+   quaternion algebra B over Q; a split B (geometric End M2(Q)) is an error.
+   The Galois action on O is inferred here, not computed, and can be wrong:
+   for Gal(L) of order 2 it sends Gal(L).1 to an element of w_mu, w_chi,
+   w_mu*w_chi whose square has the squarefree discriminant of End over Q.
+   For non-cyclic Gal(L) it matches generators of maximal cyclic subgroups to
+   w_mu, w_chi by the endomorphism fields of their fixed fields. Any other
+   cyclic Gal(L) contradicts the proof of Dieulefait-Rotger Prop 1.3, which
+   uses that B is not M2(Q), and raises an error.
    EnhancedRepresentationMod2PQM does not use it.}
 
+  divmsg := "EndomorphismRepresentationPQM: needs potential QM by a division quaternion algebra, but the geometric endomorphism algebra is M2(Q)";
   if Type(quaternionorder) ne AlgQuatOrd then
     CC:=ComplexField(prec);
     assert BaseRing(X) eq Rationals();
     assert IsSimplifiedModel(X);
     B1,B2,B3:=HeuristicEndomorphismAlgebra( X : CC:=true);
-    assert IsQuaternionAlgebra(B2);
+    tr, B2Q := IsQuaternionAlgebra(B2);
+    assert tr;
+    // IsQuaternionAlgebra also accepts M2(Q); the cyclic case below needs B
+    // to be a division algebra (the proof of Dieulefait-Rotger Prop 1.3).
+    error if IsMatrixRing(B2Q), divmsg;
 
     endos:=HeuristicEndomorphismRepresentation( X : CC:=true);
     endosM2:=[ ChangeRing(m[1],CC) : m in endos ];
@@ -332,6 +339,7 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
     //O:=MaximalOrder(QuaternionAlgebra(Discriminant(Oquat)));
   else 
     O:=quaternionorder;
+    error if IsMatrixRing(Algebra(O)), divmsg;
   end if;
 
   tr,mu:=HasPolarizedElementOfDegree(O,1);
@@ -346,33 +354,31 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   wchi:=[ a : a in Generators(Domain(AutFull)) | Sprint(a) eq "w_chi" ][1];
   wmu:=[ a : a in Generators(Domain(AutFull)) | Sprint(a) eq "w_mu" ][1];  
 
-  if IsCyclic(GalL) then 
-    if #GalL in [4,6] then 
-      sigma_mu:=GalL.1;
-      elts:= [ <sigma_mu^l, wmu^l> : l in [0..#GalL/2-1] ];
-      galmap_init:=map< GalL -> Domain(AutFull) | elts >;
-      endomorphism_rep := galmap_init*AutFull;
-      assert MapIsHomomorphism(endomorphism_rep);
-    else
-      Kprec:=BaseNumberFieldExtra(DefiningPolynomial(L),endo_prec);
-      Kprec:=RationalsExtra(endo_prec);
-      XK:=ChangeRing(X,Kprec);
-      A1,A2,A3:=HeuristicEndomorphismAlgebra(XK);
-      tr,E:=IsNumberField(A2);
-      assert tr;
-      assert Degree(E) le 2;
-      exists(elt){ elt : elt in [wmu,wchi,wmu*wchi] | SquarefreeFactorization(Discriminant(E)) eq SquarefreeFactorization(Rationals()!((AutFull(elt)^2)`element)) };
+  if IsCyclic(GalL) then
+    // Gal(L/Q) acts faithfully on B by conjugation; if cyclic of order n, by w,
+    // then End_Q(A) (x) Q = Q(w) (B if n = 1), imaginary quadratic for n >= 3 as
+    // w/wbar is a primitive n-th root of 1. The proof of Dieulefait-Rotger
+    // Prop 1.3, which uses B not M2(Q), allows only Q or real quadratic: n = 2.
+    error if #GalL ne 2,
+      Sprintf("EndomorphismRepresentationPQM: Gal(L/Q) is cyclic of order %o, impossible for A/Q with potential QM by a division quaternion algebra (proof of Dieulefait-Rotger Prop 1.3)", #GalL);
+    Kprec:=BaseNumberFieldExtra(DefiningPolynomial(L),endo_prec);
+    Kprec:=RationalsExtra(endo_prec);
+    XK:=ChangeRing(X,Kprec);
+    A1,A2,A3:=HeuristicEndomorphismAlgebra(XK);
+    tr,E:=IsNumberField(A2);
+    assert tr;
+    assert Degree(E) le 2;
+    exists(elt){ elt : elt in [wmu,wchi,wmu*wchi] | SquarefreeFactorization(Discriminant(E)) eq SquarefreeFactorization(Rationals()!((AutFull(elt)^2)`element)) };
 
-      sigma_elt := GalL.1;
-      aut_elt:=autsL!FieldAutomorphism(L,GalLmap(sigma_elt));
-      elts:= [ <aut_elt^l, elt^l> : l in [0,1] ];
-      galmap_init:=map< autsL -> Domain(AutFull) | elts >;
-      GalLmap2:=map< GalL -> autsL | mp :-> autsL!FieldAutomorphism(L,GalLmap(mp)) >;
-      endomorphism_rep := GalLmap2*galmap_init*AutFull;
+    sigma_elt := GalL.1;
+    aut_elt:=autsL!FieldAutomorphism(L,GalLmap(sigma_elt));
+    elts:= [ <aut_elt^l, elt^l> : l in [0,1] ];
+    galmap_init:=map< autsL -> Domain(AutFull) | elts >;
+    GalLmap2:=map< GalL -> autsL | mp :-> autsL!FieldAutomorphism(L,GalLmap(mp)) >;
+    endomorphism_rep := GalLmap2*galmap_init*AutFull;
 
-      assert MapIsHomomorphism(endomorphism_rep);
-      return GalL, GalLmap2, endomorphism_rep, O;
-    end if;
+    assert MapIsHomomorphism(endomorphism_rep);
+    return GalL, GalLmap2, endomorphism_rep, O;
   end if;
 
   tr,muchi:=IsTwisting(O,mu);
