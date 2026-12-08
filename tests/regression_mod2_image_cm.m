@@ -26,7 +26,8 @@ else
   // Lambda against End, in the basis Mod2GaloisMapPQM uses for End.
   CC := ComplexFieldExtra(30);
   BPM := ChangeRing(BigPeriodMatrix(RiemannSurface(HyperellipticPolynomials(X), 2 : Precision := 30)), CC);
-  R := [ ChangeRing(m[2], Rationals()) : m in GeometricEndomorphismRepresentationCC(BPM) ];
+  endos := GeometricEndomorphismRepresentationCC(BPM);
+  R := [ ChangeRing(m[2], Rationals()) : m in endos ];
   Rb := Matrix(Rationals(), [ Eltseq(r) : r in R ]);
   Lc := Matrix(Rationals(), [ Eltseq(l) : l in Lam ]);
   ok, C := IsConsistent(Rb, Lc);
@@ -46,6 +47,43 @@ else
   img := sub< GL(4, 2) | [ rho(g) : g in Generators(GalM) ] >;
   mod2rep := mod2Galoisimage(X);
   TestAssert(IsGLConjugate(mod2rep, img), "CM: mod-2 image is GL-conjugate to mod2Galoisimage");
+
+  // rho(g) against the Galois action on A[2] computed directly: lambda_i Q is
+  // a class sum_{a in S} ((a,0) - (x0,0)), S a set of roots of f, and g moves
+  // it to sum_{a in S} ((g(a),0) - (g(x0),0)). Q is chosen as the code does.
+  XR := RiemannSurface(HyperellipticPolynomials(X), 2 : Precision := 30);
+  M := Domain(mapM(Id(GalM)));
+  embC := InfinitePlaces(M)[1];
+  base := XR![ CC!s : s in Coordinates(BasePoint(XR)) ];
+  rootsM := [ r[1] : r in Roots(ChangeRing(HyperellipticPolynomials(X), M)) ];
+  P1 := ColumnSubmatrix(BPM, 1, 2);
+  Lat := RealLatticeOfPeriodMatrix(BPM);
+  AJ := [ P1*AbelJacobi(XR![ CC!Evaluate(r, embC), 0 ], base) : r in rootsM ];
+  same := func< u, v | IsCoercible(Lat, Eltseq(RealVector(u - v))) >;
+  i0 := [ i : i in [1..#rootsM] | same(AJ[i], 0*AJ[i]) ];
+  LamM2 := [ &+[ C[i,j]*ChangeRing(endos[j][1], CC) : j in [1..8] ] : i in [1..4] ];
+  coefs := [ [w,x,y,z] : w,x,y,z in [0,1] ];
+  k := 0;
+  repeat
+    k +:= 1;
+    pts := [ &+[ c[i]*LamM2[i] : i in [1..4] ]*AJ[k] : c in coefs ];
+  until k eq #rootsM or forall{ <i, j> : i, j in [1..16] | i eq j or not same(pts[i], pts[j]) };
+  subsets := [ S : S in Subsets({1..#rootsM}) ];
+  cls := func< S | &+([ 0*AJ[1] ] cat [ AJ[a] : a in S ]) >;
+  Ss := [ [ S : S in subsets | same(LamM2[i]*AJ[k], cls(S)) ] : i in [1..4] ];
+  nbad := #i0 eq 1 and forall{ T : T in Ss | #T ge 1 } select 0 else #GalM;
+  for g in GalM do
+    if nbad eq #GalM then break; end if;
+    perm := [ Index(rootsM, mapM(g)(r)) : r in rootsM ];
+    rows := [];
+    for i in [1..4] do
+      img_pt := cls({ perm[a] : a in Ss[i][1] }) - #Ss[i][1]*AJ[perm[i0[1]]];
+      w := [ c : c in coefs | same(&+[ c[j]*LamM2[j] : j in [1..4] ]*AJ[k], img_pt) ];
+      Append(~rows, #w eq 1 select w[1] else [0,0,0,0]);
+    end for;
+    if Matrix(GF(2), rows) ne Matrix(rho(g)) then nbad +:= 1; end if;
+  end for;
+  TestAssert(nbad eq 0, Sprintf("CM: rho(g) is the Galois action on A[2] computed from the roots of f (%o of %o differ)", nbad, #GalM));
 
   // Control: dropping the Galois action on Lambda (theta = id) must give a
   // group that is not conjugate. a_sigma's coordinates are v(1)*rho(sigma).
