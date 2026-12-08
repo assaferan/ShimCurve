@@ -31,4 +31,5 @@ RunTestFile("tests/data_roundtrip.m", chimp_spec);
 RunTestFile("tests/regression_mod2_image.m", chimp_spec);
 RunTestFile("tests/regression_mod2_image_cm.m", chimp_spec);
 RunTestFile("tests/regression_endo_rep_cyclic.m", chimp_spec);
+RunTestFile("tests/regression_endo_rep_lipschitz.m", chimp_spec);
 FinishTestRun("Test run");
