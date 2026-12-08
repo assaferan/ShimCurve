@@ -506,7 +506,7 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
  
  //R<x> := PolynomialRing(Rationals()); C := HyperellipticCurve(R![-1, 5, -8, 4, -1, 1], R![]);
  //X:=C;
- intrinsic EndomorphismRepresentationPQM(X::CrvHyp : prec:=30,endo_prec:=500, quaternionorder:=[]) -> Any
+ intrinsic EndomorphismRepresentationPQM(X::CrvHyp : prec:=30,endo_prec:=500, quaternionorder:=[], mu:=false) -> Any
   {X/Q must have potential QM: its geometric End is an order O in a division
    quaternion algebra B over Q; a split B (geometric End M2(Q)) is an error.
    Returns, in order:
@@ -515,12 +515,21 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
     3. endomorphism_rep, GalL -> Aut(O,mu) (images in B^x/Q^x, as Aut(O,mu)
        returns them): sigma :-> w with w^-1*b*w = sigma(b) for b in O. It is
        a homomorphism, since the Galois action on O is a right action;
-    4. O = End(Jac(X)_Qbar);
+    4. O, an order isomorphic to End(Jac(X)_Qbar) (see below);
     5. the Galois action on O: sigma :-> S, an integer matrix with
        sigma(b_i) = sum_j S[i,j] b_j for the basis b_i of O, S(g*h) = S(g)*S(h);
-    6. mu, the principal polarization of Jac(X) as an element of O with
-       mu^2 = -disc(O), read off from its Rosati involution. Galois preserves
-       it; another mu of HasPolarizedElementOfDegree(O,1) need not be preserved.
+    6. mu, the fixed polarized element: the optional parameter mu if given,
+       else the one of HasPolarizedElementOfDegree(O,1).
+   O is built from the homology representation of End, and the principal
+   polarization of Jac(X) is read off from its Rosati involution as mu_X in O
+   with mu_X^2 = -disc(O). Galois preserves mu_X, which need not be +-mu, so
+   End is identified with O through b :-> n*b*n^-1 for an n in N(O) with
+   n*mu_X*n^-1 = +-mu: the endomorphism with homology endos[i] is
+   n*Basis(O)[i]*n^-1. If no such n exists, Jac(X) does not lie on the
+   Shimura curve for (O, mu), and an error is raised. n is unique up to the
+   stabilizer of mu, so outputs 3 and 5 are defined up to conjugation in
+   Aut(O,mu). A given mu must lie in an algebra with the presentation of
+   Algebra(O) (as output 6 of another curve with the same B does), and in O.
    The action is computed from the endomorphisms algebraised by CHIMP, and w
    is the unique element of Aut(O,mu) whose conjugation agrees with it; an
    error is raised if there is none (or more than one). A cyclic Gal(L) of
@@ -549,9 +558,9 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   O:=QuaternionOrder(Obasis : IsBasis:=true);
   assert Basis(O) eq Obasis;
 
-  // mu: the principal polarization of Jac(X), with Rosati involution
-  // b :-> mu^-1*conj(b)*mu. Galois preserves it, but not in general the mu of
-  // HasPolarizedElementOfDegree(O,1). CHIMP's homology basis is that of
+  // mu_X: the principal polarization of Jac(X), with Rosati involution
+  // b :-> mu_X^-1*conj(b)*mu_X. Galois preserves it, but not in general the mu
+  // of HasPolarizedElementOfDegree(O,1). CHIMP's homology basis is that of
   // BigPeriodMatrix, symplectic for the standard form J.
   J := Matrix(Rationals(), 4, 4, [0,0,1,0, 0,0,0,1, -1,0,0,0, 0,-1,0,0]);
   rosM4 := [ J^-1*Transpose(r)*J : r in endosM4 ];
@@ -562,14 +571,52 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   rosB := [ maptoB(Bmat!r) : r in rosM4 ];
   ker := KernelMatrix(Matrix(Rationals(), [ &cat[ Eltseq(Obasis[k]*rosB[i] - Conjugate(Obasis[i])*Obasis[k]) : i in [1..4] ] : k in [1..4] ]));
   error if Nrows(ker) ne 1, "EndomorphismRepresentationPQM: the Rosati involution is not b :-> mu^-1*conj(b)*mu for a unique mu";
-  mu := &+[ ker[1,k]*Obasis[k] : k in [1..4] ];
-  // Scale so that mu^2 = -disc(O), as for HasPolarizedElementOfDegree(O,1).
+  muX := &+[ ker[1,k]*Obasis[k] : k in [1..4] ];
+  // Scale so that mu_X^2 = -disc(O), as for HasPolarizedElementOfDegree(O,1).
   polmsg := "EndomorphismRepresentationPQM: the polarization of Jac(X) is not an element mu of O with mu^2 = -disc(O)";
-  tr, a := IsScalar(mu^2);
+  tr, a := IsScalar(muX^2);
   error if not tr, polmsg;
   ok, c := IsSquare(Rationals()!(Discriminant(O)/(-a)));
-  error if not ok or not c*mu in O, polmsg;
-  mu := c*mu;
+  error if not ok or not c*muX in O, polmsg;
+  muX := c*muX;
+
+  // The fixed mu, given or from HasPolarizedElementOfDegree.
+  if Type(mu) eq BoolElt then
+    tr, mufix := HasPolarizedElementOfDegree(O, 1);
+    error if not tr, "EndomorphismRepresentationPQM: HasPolarizedElementOfDegree(O,1) found no mu";
+    mufix := B!mufix;
+  else
+    error if Type(mu) ne AlgQuatElt or Type(BaseRing(Parent(mu))) ne FldRat,
+      "EndomorphismRepresentationPQM: mu must be an element of a quaternion algebra over Q";
+    a1, b1 := StandardForm(Parent(mu));
+    a2, b2 := StandardForm(B);
+    error if [a1, b1] ne [a2, b2],
+      "EndomorphismRepresentationPQM: mu must lie in an algebra with the presentation of Algebra(O)";
+    mufix := B!Eltseq(mu);
+    error if not mufix in O or mufix^2 ne -Discriminant(O),
+      "EndomorphismRepresentationPQM: mu must lie in O with mu^2 = -disc(O)";
+  end if;
+  // n in N(O) with n*mu_X*n^-1 = +-mu, in the rank-2 lattice of such n in O,
+  // on which |nrd| is definite. nrd(n) of a primitive n is supported on the
+  // primes dividing disc(O) (O_p = M_2(Z_p) elsewhere), but the bound
+  // disc(O)^2 on it is empirical: nrd 1 or 2 on the curves tested.
+  normalizes := func< x | forall{ b : b in Obasis | x*b*x^-1 in O and x^-1*b*x in O } >;
+  found := false;
+  for eps in [1, -1] do
+    M := Matrix(Rationals(), [ Eltseq(b*muX - eps*mufix*b) : b in Obasis ]);
+    K := KernelMatrix(ChangeRing(LCM([ Denominator(x) : x in Eltseq(M) ])*M, Integers()));
+    if Nrows(K) eq 0 then continue; end if;
+    V := [ &+[ K[r][i]*Obasis[i] : i in [1..4] ] : r in [1..Nrows(K)] ];
+    G := Matrix(Rationals(), #V, #V, [ Norm(u+v) - Norm(u) - Norm(v) : u, v in V ]);
+    G := G[1,1] gt 0 select G else -G;
+    for sv in ShortVectors(LatticeWithGram(ChangeRing(G, Integers())), 2*Discriminant(O)^2) do
+      x := &+[ (Integers()!sv[1][i])*V[i] : i in [1..#V] ];
+      if normalizes(x) then found := true; n := x; break; end if;
+    end for;
+    if found then break; end if;
+  end for;
+  error if not found,
+    "EndomorphismRepresentationPQM: the curve does not lie on the Shimura curve for (O, mu): no n in N(O) takes its polarization to +-mu";
   // The algebraised endomorphisms; their field is the endomorphism field L.
   gens:=HeuristicEndomorphismRepresentation(X : Geometric:=true);
   L:=OptimizedRepresentation(BaseRing(gens[1][1]));
@@ -590,11 +637,19 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   assert forall{ <g,h> : g,h in Generators(GalL) | GalLmap(g*h)(L.1) eq GalLmap(h)(GalLmap(g)(L.1)) };
   action := galois_action_on_O(gens, endosM4, GalL, GalLmap, L, InfinitePlaces(L)[1], prec);
 
-  // sigma goes to the w in Aut(O,mu) with w^-1*b_i*w = sigma(b_i) for all i;
-  // conjugation determines w in B^x/Q^x, so there is at most one.
-  AutFull:=Aut(O,mu);
-  DA:=Domain(AutFull);
+  // Transport by c_n: b :-> n*b*n^-1, with matrix P on Basis(O). The action
+  // becomes c_n o sigma o c_n^-1, i.e. S :-> P^-1*S*P (P is in GL_4(Z)).
   Obm:=Matrix(Rationals(), [ Eltseq(b) : b in Obasis ]);
+  P := Matrix([ Solution(Obm, Vector(Rationals(), Eltseq(n*b*n^-1))) : b in Obasis ]);
+  MZ4 := MatrixRing(Integers(), 4);
+  assert IsCoercible(MZ4, P) and Abs(Determinant(P)) eq 1;
+  action := map< GalL -> MZ4 | [ <s, MZ4!(P^-1*ChangeRing(action(s), Rationals())*P)> : s in GalL ] >;
+
+  // sigma goes to the w in Aut(O,mu) with w^-1*b_i*w = sigma(b_i) for all i;
+  // conjugation determines w in B^x/Q^x, so there is at most one. A match
+  // for every sigma means every image lies in Aut(O,mu).
+  AutFull:=Aut(O,mufix);
+  DA:=Domain(AutFull);
   conj := func< w | Matrix([ Solution(Obm, Vector(Rationals(), Eltseq(w^-1*b*w))) : b in Obasis ]) >;
   conjDA := [ <g, conj(AutFull(g)`element)> : g in DA ];
   pairs := [];
@@ -608,7 +663,7 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   endomorphism_rep := map< GalL -> DA | pairs > * AutFull;
   assert MapIsHomomorphism(endomorphism_rep);
 
-  return GalL, GalLmap2, endomorphism_rep, O, action, mu;
+  return GalL, GalLmap2, endomorphism_rep, O, action, mufix;
 
 end intrinsic;
 
