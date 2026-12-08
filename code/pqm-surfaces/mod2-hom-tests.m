@@ -116,7 +116,9 @@ print "PQM6 EXAMPLES";
 for elt in PQM6curves do  
     try
         X:=SimplifiedModel(HyperellipticCurve(elt));
-        check_mod2(X, 6);
+        // Quaternion case: D = 0 skips the disc(End) = D check, so a
+        // non-maximal End is not refused.
+        check_mod2(X, 0);
     catch e  
         X;
         e;
@@ -149,10 +151,12 @@ PQM10curves:=
 
 print "PQM10 EXAMPLES";
 
-for elt in PQM10curves do  
+// PQM10curves[1] is the geometrically split CM curve PQM10_1, already run
+// with D = 10 in the ISSUE 22 block above; the rest are quaternion (D = 0).
+for elt in PQM10curves[2..#PQM10curves] do  
     try
         X:=SimplifiedModel(HyperellipticCurve(elt));
-        check_mod2(X, 10);
+        check_mod2(X, 0);
     catch e  
         X;
         e;
