@@ -130,7 +130,8 @@ function cm_lambda(R, A, D)
     Obm := Matrix(Rationals(), [ Eltseq(b) : b in Ob ]);
     inO := func< Mx | IsConsistent(Obm, Vector(Rationals(), Eltseq(Mx))) and
                       IsCoercible(RSpace(Integers(), 4), Solution(Obm, Vector(Rationals(), Eltseq(Mx)))) >;
-    // A central mu (mu in K) is not in its own fixed ring; skip it.
+    // A central mu (mu in K) is not in its own fixed ring; skip it. This
+    // needs K = Q(sqrt(-D)), and no test reaches it: such D are refused above.
     if not (inO(I4) and inO(mu) and forall{ <a, b> : a, b in Ob | inO(a*b) }) then continue; end if;
     tr, B, phi := IsQuaternionAlgebra(MatrixAlgebra< Rationals(), 4 | Ob >);
     if not tr then continue; end if;

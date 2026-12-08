@@ -36,9 +36,9 @@ else
     TestAssert(refused, Sprintf("Mod2GaloisMapPQM: CM case with D = %o is refused", DD));
   end for;
 
-  // D = 5 (K = Q(sqrt(-5)), so mu = sqrt(-5) is central), D = 2 and D = 40
-  // are not discriminants of indefinite quaternion algebras; refuse them up
-  // front. Without that, mu = 2*mu0 (mu0^2 = -10) makes D = 40 pass.
+  // D = 5 and D = 2 (an odd number of primes) and D = 40 (not squarefree)
+  // fail the up-front discriminant check, before any mu is searched.
+  // Without it, mu = 2*mu0 (mu0^2 = -10) makes D = 40 pass.
   for DD in [5, 2, 40] do
     refused := false;
     try
