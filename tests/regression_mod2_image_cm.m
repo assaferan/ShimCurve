@@ -21,6 +21,17 @@ else
   end try;
   TestAssert(refused, "Mod2GaloisMapPQM: CM case without D is refused");
 
+  // End holds no maximal order of discriminant 6 (it does of 10 and 26), so
+  // the discriminant and maximality filter on the O_mu must refuse D = 6.
+  refused := false;
+  try
+    _ := Mod2GaloisMapPQM(X : D := 6);
+  catch e
+    // Sprintf breaks long messages across lines; rejoin the words.
+    refused := "contains no maximal order of discriminant 6" in &cat [ w cat " " : w in Split(e`Object, " \n") ];
+  end try;
+  TestAssert(refused, "Mod2GaloisMapPQM: CM case with D = 6 is refused");
+
   GalM, mapM, rho, Lam, act := EnhancedRepresentationMod2PQM(X : D := 10);
 
   // Lambda against End, in the basis Mod2GaloisMapPQM uses for End.
