@@ -251,6 +251,59 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   assert Abs(Im(c[2])) lt eps_xy and Abs(Re(c[2])) lt eps_xy;
   if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] RiemannSurface + BasePoint ready\n", Cputime(t0); end if;
 
+  // End, and O or Lambda, before the splitting and Galois computations, so a
+  // D that does not fit End is refused cheaply.
+  if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] BigPeriodMatrix(XR) ...\n", Cputime(t0); end if;
+	BPM:=ChangeRing(BigPeriodMatrix(XR),CC);
+  if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] BigPeriodMatrix done\n", Cputime(t0); end if;
+
+  GL4Z:=GL(4,Integers());
+  //endos:=HeuristicEndomorphismRepresentation( X : CC:=true);
+  if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] GeometricEndomorphismRepresentationCC ...\n", Cputime(t0); end if;
+  endos := GeometricEndomorphismRepresentationCC(BPM);
+  endosM2:=[ ChangeRing(m[1],CC) : m in endos ];
+  endosM4:=[ ChangeRing(m[2],Rationals()) : m in endos ]; 
+  if not is_cm then
+  Bmat:=MatrixAlgebra< Rationals(), 4 | endosM4 >;
+  tr, B, maptoB := IsQuaternionAlgebra(Bmat);
+  //assert maptoB is indeed an algebra-hom
+  assert forall(b){ [Bmat.u,Bmat.v] : u,v in [1..4] | maptoB(Bmat.u*Bmat.v) eq maptoB(Bmat.u)*maptoB(Bmat.v) };
+
+  Obasis:=[ maptoB(b) : b in endosM4 ];
+  O:=QuaternionOrder(Obasis : IsBasis:=true);
+  assert Basis(O) eq Obasis;
+  error if D ne 0 and Discriminant(O) ne D,
+    Sprintf("Mod2GaloisMapPQM: End(Jac(X)_Qbar) is a quaternion order of discriminant %o, not %o", Discriminant(O), D);
+  if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] quaternion order O from periods (disc=%o)\n", Cputime(t0), Discriminant(O); end if;
+  a,b,c,d:=Explode(endosM2);
+  OtoM2C := map< O -> KMatrixSpace(CC,2,2) | a :-> &+[ Eltseq(O!a)[i]*endosM2[i] : i in [1..4] ] >;
+  assert forall(e){ Basis(O)[i] : i in [1..4] | OtoM2C(Basis(O)[i]) eq endosM2[i] };
+  else
+    // Exact tangent matrices, from a period matrix at endo_prec (CHIMP is
+    // slow on this at low precision), rewritten in the Z-basis endosM4.
+    if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] CM case: algebraising End at precision %o ...\n", Cputime(t0), endo_prec; end if;
+    XRh := RiemannSurface(f, 2 : Precision := endo_prec);
+    BPMh := ChangeRing(BigPeriodMatrix(XRh), ComplexFieldExtra(endo_prec));
+    gens := GeometricEndomorphismRepresentation(BPMh, RationalsExtra(endo_prec));
+    Rb := Matrix(Rationals(), [ Eltseq(r) : r in endosM4 ]);
+    Rh := Matrix(Rationals(), [ Eltseq(ChangeRing(g[2], Rationals())) : g in gens ]);
+    ok, U := IsConsistent(Rb, Rh);
+    error if not ok or Nrows(Rh) ne Nrows(Rb) or not IsCoercible(MatrixRing(Integers(), Nrows(Rb)), U)
+          or Abs(Determinant(U)) ne 1,
+      "Mod2GaloisMapPQM: the endomorphisms algebraised at endo_prec do not span the End found at prec";
+    Ui := U^-1;
+    gens := [ < &+[ Ui[i,j]*gens[j][1] : j in [1..#gens] ], endosM4[i] > : i in [1..#gens] ];
+    // gens[i][2] := endosM4[i] is justified only if the exact tangent matrices,
+    // embedded, are the prec ones endosM2 (the same R-basis).
+    error if exists{ i : i in [1..#gens] | Max([ Abs(c) : c in Eltseq(ChangeRing(EmbedMatrixExtra(gens[i][1]), CC) - endosM2[i]) ]) gt RR!10^(-(prec div 2)) },
+      "Mod2GaloisMapPQM: the tangent matrices algebraised at endo_prec do not match those at prec";
+    Lam, Lcoords, nmu := cm_lambda(endosM4, [ g[1] : g in gens ], D);
+    O := Lam;
+    if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] CM case: Lambda from %o mu (up to sign)\n", Cputime(t0), nmu; end if;
+    // Tangent matrices of lambda_1, ..., lambda_4 at precision prec.
+    LamM2 := [ &+[ Lcoords[i,j]*endosM2[j] : j in [1..#endosM2] ] : i in [1..4] ];
+  end if;
+
 
   //We just use Polredbest since combining with Polredabs often runs out of memory.
 	QA2:=SplittingField(f);
@@ -304,56 +357,6 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   //We were previously choosing a rational root as the base point of the Riemann surface,
   //Now we use the default basepoint and see which root in M corresponds to this basepoint so that we can act on it by Galois. 
 
-  if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] BigPeriodMatrix(XR) ...\n", Cputime(t0); end if;
-	BPM:=ChangeRing(BigPeriodMatrix(XR),CC);
-  if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] BigPeriodMatrix done\n", Cputime(t0); end if;
-
-  GL4Z:=GL(4,Integers());
-  //endos:=HeuristicEndomorphismRepresentation( X : CC:=true);
-  if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] GeometricEndomorphismRepresentationCC ...\n", Cputime(t0); end if;
-  endos := GeometricEndomorphismRepresentationCC(BPM);
-  endosM2:=[ ChangeRing(m[1],CC) : m in endos ];
-  endosM4:=[ ChangeRing(m[2],Rationals()) : m in endos ]; 
-  if not is_cm then
-  Bmat:=MatrixAlgebra< Rationals(), 4 | endosM4 >;
-  tr, B, maptoB := IsQuaternionAlgebra(Bmat);
-  //assert maptoB is indeed an algebra-hom
-  assert forall(b){ [Bmat.u,Bmat.v] : u,v in [1..4] | maptoB(Bmat.u*Bmat.v) eq maptoB(Bmat.u)*maptoB(Bmat.v) };
-
-  Obasis:=[ maptoB(b) : b in endosM4 ];
-  O:=QuaternionOrder(Obasis : IsBasis:=true);
-  assert Basis(O) eq Obasis;
-  error if D ne 0 and Discriminant(O) ne D,
-    Sprintf("Mod2GaloisMapPQM: End(Jac(X)_Qbar) is a quaternion order of discriminant %o, not %o", Discriminant(O), D);
-  if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] quaternion order O from periods (disc=%o)\n", Cputime(t0), Discriminant(O); end if;
-  a,b,c,d:=Explode(endosM2);
-  OtoM2C := map< O -> KMatrixSpace(CC,2,2) | a :-> &+[ Eltseq(O!a)[i]*endosM2[i] : i in [1..4] ] >;
-  assert forall(e){ Basis(O)[i] : i in [1..4] | OtoM2C(Basis(O)[i]) eq endosM2[i] };
-  else
-    // Exact tangent matrices, from a period matrix at endo_prec (CHIMP is
-    // slow on this at low precision), rewritten in the Z-basis endosM4.
-    if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] CM case: algebraising End at precision %o ...\n", Cputime(t0), endo_prec; end if;
-    XRh := RiemannSurface(f, 2 : Precision := endo_prec);
-    BPMh := ChangeRing(BigPeriodMatrix(XRh), ComplexFieldExtra(endo_prec));
-    gens := GeometricEndomorphismRepresentation(BPMh, RationalsExtra(endo_prec));
-    Rb := Matrix(Rationals(), [ Eltseq(r) : r in endosM4 ]);
-    Rh := Matrix(Rationals(), [ Eltseq(ChangeRing(g[2], Rationals())) : g in gens ]);
-    ok, U := IsConsistent(Rb, Rh);
-    error if not ok or Nrows(Rh) ne Nrows(Rb) or not IsCoercible(MatrixRing(Integers(), Nrows(Rb)), U)
-          or Abs(Determinant(U)) ne 1,
-      "Mod2GaloisMapPQM: the endomorphisms algebraised at endo_prec do not span the End found at prec";
-    Ui := U^-1;
-    gens := [ < &+[ Ui[i,j]*gens[j][1] : j in [1..#gens] ], endosM4[i] > : i in [1..#gens] ];
-    // gens[i][2] := endosM4[i] is justified only if the exact tangent matrices,
-    // embedded, are the prec ones endosM2 (the same R-basis).
-    error if exists{ i : i in [1..#gens] | Max([ Abs(c) : c in Eltseq(ChangeRing(EmbedMatrixExtra(gens[i][1]), CC) - endosM2[i]) ]) gt RR!10^(-(prec div 2)) },
-      "Mod2GaloisMapPQM: the tangent matrices algebraised at endo_prec do not match those at prec";
-    Lam, Lcoords, nmu := cm_lambda(endosM4, [ g[1] : g in gens ], D);
-    O := Lam;
-    if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] CM case: Lambda from %o mu (up to sign)\n", Cputime(t0), nmu; end if;
-    // Tangent matrices of lambda_1, ..., lambda_4 at precision prec.
-    LamM2 := [ &+[ Lcoords[i,j]*endosM2[j] : j in [1..#endosM2] ] : i in [1..4] ];
-  end if;
   //assert forall(e) { [b1,b2] : b1,b2 in Obasis | (OtoM2C(b1*b2) eq OtoM2C(b1)*OtoM2C(b2)) and (OtoM2C(b1+b2) eq OtoM2C(b1) + OtoM2C(b2)) };
 
   //AbelJacobi() uses BPM = BigPeriodMatrix whereas the endomorphisms package uses PM = PeriodMatrix
