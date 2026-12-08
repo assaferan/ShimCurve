@@ -506,55 +506,126 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
  
  //R<x> := PolynomialRing(Rationals()); C := HyperellipticCurve(R![-1, 5, -8, 4, -1, 1], R![]);
  //X:=C;
- intrinsic EndomorphismRepresentationPQM(X::CrvHyp : prec:=30,endo_prec:=500, quaternionorder:=[]) -> Any
+ intrinsic EndomorphismRepresentationPQM(X::CrvHyp : prec:=30,endo_prec:=500, quaternionorder:=[], mu:=false) -> Any
   {X/Q must have potential QM: its geometric End is an order O in a division
    quaternion algebra B over Q; a split B (geometric End M2(Q)) is an error.
-   The Galois action on O is inferred here, not computed, and can be wrong:
-   for Gal(L) of order 2 it sends Gal(L).1 to an element of w_mu, w_chi,
-   w_mu*w_chi whose square has the squarefree discriminant of End over Q.
-   For non-cyclic Gal(L) it matches generators of maximal cyclic subgroups to
-   w_mu, w_chi by the endomorphism fields of their fixed fields. Any other
-   cyclic Gal(L) contradicts the proof of Dieulefait-Rotger Prop 1.3, which
-   uses that B is not M2(Q), and raises an error.
-   EnhancedRepresentationMod2PQM does not use it.}
+   Returns, in order:
+    1. GalL, Gal(L/Q) for L the endomorphism field, as AutomorphismGroup(L);
+    2. GalLmap2, from GalL to the field automorphisms of L;
+    3. endomorphism_rep, GalL -> Aut(O,mu) (images in B^x/Q^x, as Aut(O,mu)
+       returns them): sigma :-> w with w^-1*b*w = sigma(b) for b in O. It is
+       a homomorphism, since the Galois action on O is a right action;
+    4. O, an order isomorphic to End(Jac(X)_Qbar) (see below);
+    5. the Galois action on O: sigma :-> S, an integer matrix with
+       sigma(b_i) = sum_j S[i,j] b_j for the basis b_i of O, S(g*h) = S(g)*S(h);
+    6. mu, the fixed polarized element: the optional parameter mu if given,
+       else the one of HasPolarizedElementOfDegree(O,1).
+   O is built from the homology representation of End, and the principal
+   polarization of Jac(X) is read off from its Rosati involution as mu_X in O
+   with mu_X^2 = -disc(O). Galois preserves mu_X, which need not be +-mu, so
+   End is identified with O through b :-> n*b*n^-1 for an n in N(O) with
+   n*mu_X*n^-1 = +-mu: the endomorphism with homology endos[i] is
+   n*Basis(O)[i]*n^-1. The search is bounded by |nrd(n)| <= disc(O)^2, and
+   an error is raised if it finds no such n. n is unique up to the
+   stabilizer of mu, so outputs 3 and 5 are defined up to conjugation in
+   Aut(O,mu). A given mu must be an element of Algebra(O) or of O, or of an
+   algebra whose basis has the same multiplication table (as output 6 of
+   another curve with the same B is), and must lie in O.
+   The action is computed from the endomorphisms algebraised by CHIMP, and w
+   is the unique element of Aut(O,mu) whose conjugation agrees with it; an
+   error is raised if there is none (or more than one). A cyclic Gal(L) of
+   order other than 2 contradicts the proof of Dieulefait-Rotger Prop 1.3,
+   which uses that B is not M2(Q), and raises an error. quaternionorder must
+   be left unset: the action is computed on End and not on a given order.
+   endo_prec is unused. EnhancedRepresentationMod2PQM does not use this.}
 
   divmsg := "EndomorphismRepresentationPQM: needs potential QM by a division quaternion algebra, but the geometric endomorphism algebra is M2(Q)";
-  if Type(quaternionorder) ne AlgQuatOrd then
-    CC:=ComplexField(prec);
-    assert BaseRing(X) eq Rationals();
-    assert IsSimplifiedModel(X);
-    B1,B2,B3:=HeuristicEndomorphismAlgebra( X : CC:=true);
-    tr, B2Q := IsQuaternionAlgebra(B2);
-    assert tr;
-    // IsQuaternionAlgebra also accepts M2(Q); the cyclic case below needs B
-    // to be a division algebra (the proof of Dieulefait-Rotger Prop 1.3).
-    error if IsMatrixRing(B2Q), divmsg;
+  error if Type(quaternionorder) eq AlgQuatOrd,
+    "EndomorphismRepresentationPQM: a given quaternionorder is not supported; the Galois action is computed on End(Jac(X)_Qbar)";
+  assert BaseRing(X) eq Rationals();
+  assert IsSimplifiedModel(X);
+  B1,B2,B3:=HeuristicEndomorphismAlgebra( X : CC:=true);
+  tr, B2Q := IsQuaternionAlgebra(B2);
+  assert tr;
+  // IsQuaternionAlgebra also accepts M2(Q); the cyclic case below needs B
+  // to be a division algebra (the proof of Dieulefait-Rotger Prop 1.3).
+  error if IsMatrixRing(B2Q), divmsg;
 
-    endos:=HeuristicEndomorphismRepresentation( X : CC:=true);
-    endosM2:=[ ChangeRing(m[1],CC) : m in endos ];
-    endosM4:=[ ChangeRing(m[2],Rationals()) : m in endos ]; 
-    Bmat:=MatrixAlgebra< Rationals(), 4 | endosM4 >;
-    tr, B, maptoB := IsQuaternionAlgebra(Bmat);
-    Obasis:=[ maptoB(b) : b in endosM4 ];
-    O:=QuaternionOrder(Obasis : IsBasis:=true);
-    //assert IsMaximal(O);
-    //O:=MaximalOrder(QuaternionAlgebra(Discriminant(Oquat)));
-  else 
-    O:=quaternionorder;
-    error if IsMatrixRing(Algebra(O)), divmsg;
+  endos:=HeuristicEndomorphismRepresentation( X : CC:=true);
+  endosM4:=[ ChangeRing(m[2],Rationals()) : m in endos ];
+  Bmat:=MatrixAlgebra< Rationals(), 4 | endosM4 >;
+  tr, B, maptoB := IsQuaternionAlgebra(Bmat);
+  Obasis:=[ maptoB(b) : b in endosM4 ];
+  O:=QuaternionOrder(Obasis : IsBasis:=true);
+  assert Basis(O) eq Obasis;
+
+  // mu_X: the principal polarization of Jac(X), with Rosati involution
+  // b :-> mu_X^-1*conj(b)*mu_X. Galois preserves it, but not in general the mu
+  // of HasPolarizedElementOfDegree(O,1). CHIMP's homology basis is that of
+  // BigPeriodMatrix, symplectic for the standard form J.
+  J := Matrix(Rationals(), 4, 4, [0,0,1,0, 0,0,0,1, -1,0,0,0, 0,-1,0,0]);
+  rosM4 := [ J^-1*Transpose(r)*J : r in endosM4 ];
+  Rb := Matrix(Rationals(), [ Eltseq(r) : r in endosM4 ]);
+  error if not forall{ r : r in rosM4 | IsConsistent(Rb, Vector(Rationals(), Eltseq(r))) }
+        or not IsPositiveDefinite(Matrix(Rationals(), 4, 4, [ Trace(r*s) : r in endosM4, s in rosM4 ])),
+    "EndomorphismRepresentationPQM: J does not give a positive Rosati involution on End";
+  rosB := [ maptoB(Bmat!r) : r in rosM4 ];
+  ker := KernelMatrix(Matrix(Rationals(), [ &cat[ Eltseq(Obasis[k]*rosB[i] - Conjugate(Obasis[i])*Obasis[k]) : i in [1..4] ] : k in [1..4] ]));
+  error if Nrows(ker) ne 1, "EndomorphismRepresentationPQM: the Rosati involution is not b :-> mu^-1*conj(b)*mu for a unique mu";
+  muX := &+[ ker[1,k]*Obasis[k] : k in [1..4] ];
+  // Scale so that mu_X^2 = -disc(O), as for HasPolarizedElementOfDegree(O,1).
+  polmsg := "EndomorphismRepresentationPQM: the polarization of Jac(X) is not an element mu of O with mu^2 = -disc(O)";
+  tr, a := IsScalar(muX^2);
+  error if not tr, polmsg;
+  ok, c := IsSquare(Rationals()!(Discriminant(O)/(-a)));
+  error if not ok or not c*muX in O, polmsg;
+  muX := c*muX;
+
+  // The fixed mu, given or from HasPolarizedElementOfDegree.
+  if Type(mu) eq BoolElt then
+    tr, mufix := HasPolarizedElementOfDegree(O, 1);
+    error if not tr, "EndomorphismRepresentationPQM: HasPolarizedElementOfDegree(O,1) found no mu";
+    mufix := B!mufix;
+  else
+    // An order element (such as O!mu) is taken in its algebra.
+    if Type(mu) eq AlgQuatOrdElt then mu := Algebra(Parent(mu))!mu; end if;
+    error if Type(mu) ne AlgQuatElt or Type(BaseRing(Parent(mu))) ne FldRat,
+      "EndomorphismRepresentationPQM: mu must be an element of a quaternion algebra over Q";
+    // Copying coordinates is an isomorphism only if the bases multiply alike.
+    A := Parent(mu);
+    error if not A cmpeq B and [ Eltseq(u*v) : u, v in Basis(A) ] ne [ Eltseq(u*v) : u, v in Basis(B) ],
+      "EndomorphismRepresentationPQM: mu must lie in Algebra(O) or in an algebra whose basis has the same multiplication table";
+    mufix := A cmpeq B select mu else B!Eltseq(mu);
+    error if not mufix in O or mufix^2 ne -Discriminant(O),
+      "EndomorphismRepresentationPQM: mu must lie in O with mu^2 = -disc(O)";
   end if;
-
-  tr,mu:=HasPolarizedElementOfDegree(O,1);
-  L:=HeuristicEndomorphismFieldOfDefinition(X);
-  L:=OptimizedRepresentation(L);
+  // n in N(O) with n*mu_X*n^-1 = +-mu, in the rank-2 lattice of such n in O,
+  // on which |nrd| is definite. nrd(n) of a primitive n is supported on the
+  // primes dividing disc(O) (O_p = M_2(Z_p) elsewhere), but the bound
+  // disc(O)^2 on it is empirical: nrd 1 or 2 on the curves tested.
+  normalizes := func< x | forall{ b : b in Obasis | x*b*x^-1 in O and x^-1*b*x in O } >;
+  found := false;
+  for eps in [1, -1] do
+    M := Matrix(Rationals(), [ Eltseq(b*muX - eps*mufix*b) : b in Obasis ]);
+    K := KernelMatrix(ChangeRing(LCM([ Denominator(x) : x in Eltseq(M) ])*M, Integers()));
+    if Nrows(K) eq 0 then continue; end if;
+    V := [ &+[ K[r][i]*Obasis[i] : i in [1..4] ] : r in [1..Nrows(K)] ];
+    G := Matrix(Rationals(), #V, #V, [ Norm(u+v) - Norm(u) - Norm(v) : u, v in V ]);
+    G := G[1,1] gt 0 select G else -G;
+    for sv in ShortVectors(LatticeWithGram(ChangeRing(G, Integers())), 2*Discriminant(O)^2) do
+      x := &+[ (Integers()!sv[1][i])*V[i] : i in [1..#V] ];
+      if normalizes(x) then found := true; n := x; break; end if;
+    end for;
+    if found then break; end if;
+  end for;
+  error if not found,
+    Sprintf("EndomorphismRepresentationPQM: no n in N(O) with |nrd(n)| <= disc(O)^2 = %o takes the polarization of Jac(X) to +-mu", Discriminant(O)^2);
+  // The algebraised endomorphisms; their field is the endomorphism field L.
+  gens:=HeuristicEndomorphismRepresentation(X : Geometric:=true);
+  L:=OptimizedRepresentation(BaseRing(gens[1][1]));
   GalL,auts,GalLmap:=AutomorphismGroup(L);
   autsL:=[ FieldAutomorphism(L,phi) : phi in Automorphisms(L) ];
-  //assert GroupName(Gal) eq "C2^2";
-  //assert IsAbelian(GalL); //because there might be an issue with automorphisms being the opposite group
-
-  AutFull:=Aut(O,mu);
-  wchi:=[ a : a in Generators(Domain(AutFull)) | Sprint(a) eq "w_chi" ][1];
-  wmu:=[ a : a in Generators(Domain(AutFull)) | Sprint(a) eq "w_mu" ][1];  
+  GalLmap2:=map< GalL -> autsL | mp :-> autsL!FieldAutomorphism(L,GalLmap(mp)) >;
 
   if IsCyclic(GalL) then
     // Gal(L/Q) acts faithfully on B by conjugation; if cyclic of order n, by w,
@@ -563,78 +634,39 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
     // Prop 1.3, which uses B not M2(Q), allows only Q or real quadratic: n = 2.
     error if #GalL ne 2,
       Sprintf("EndomorphismRepresentationPQM: Gal(L/Q) is cyclic of order %o, impossible for A/Q with potential QM by a division quaternion algebra (proof of Dieulefait-Rotger Prop 1.3)", #GalL);
-    Kprec:=BaseNumberFieldExtra(DefiningPolynomial(L),endo_prec);
-    Kprec:=RationalsExtra(endo_prec);
-    XK:=ChangeRing(X,Kprec);
-    A1,A2,A3:=HeuristicEndomorphismAlgebra(XK);
-    tr,E:=IsNumberField(A2);
-    assert tr;
-    assert Degree(E) le 2;
-    exists(elt){ elt : elt in [wmu,wchi,wmu*wchi] | SquarefreeFactorization(Discriminant(E)) eq SquarefreeFactorization(Rationals()!((AutFull(elt)^2)`element)) };
-
-    sigma_elt := GalL.1;
-    aut_elt:=autsL!FieldAutomorphism(L,GalLmap(sigma_elt));
-    elts:= [ <aut_elt^l, elt^l> : l in [0,1] ];
-    galmap_init:=map< autsL -> Domain(AutFull) | elts >;
-    GalLmap2:=map< GalL -> autsL | mp :-> autsL!FieldAutomorphism(L,GalLmap(mp)) >;
-    endomorphism_rep := GalLmap2*galmap_init*AutFull;
-
-    assert MapIsHomomorphism(endomorphism_rep);
-    return GalL, GalLmap2, endomorphism_rep, O;
   end if;
 
-  tr,muchi:=IsTwisting(O,mu);
-  chi:=muchi[2];
-  assert Parent(AutFull(wchi))!chi eq AutFull(wchi);
-  
-  cycsubs_init := [ H`subgroup : H in Subgroups(GalL : IsCyclic:=true) | H`order in [2,#GalL/2] ]; 
-  cycsubs := [ H : H  in cycsubs_init | forall(e){ G : G in Exclude(cycsubs_init,H) | H notin [ N`subgroup : N in Subgroups(G) ] } ];
-  //maybe_muchi are the generators of the maximal cyclic sybgroups.
-  maybe_muchi := [ H.1 : H in cycsubs ];
+  // galois_action_on_O needs the right action map(g*h) = map(h) o map(g).
+  assert forall{ <g,h> : g,h in Generators(GalL) | GalLmap(g*h)(L.1) eq GalLmap(h)(GalLmap(g)(L.1)) };
+  action := galois_action_on_O(gens, endosM4, GalL, GalLmap, L, InfinitePlaces(L)[1], prec);
 
-  endos := [];
-  for sigma in maybe_muchi do 
-    //for each generator of the maximal cyclic subgroups, 
-    //we first find the fixed field Ksigma.
-    //Then we compute the endomorphism ring of Jac(X) over 
-    //Ksigma. It should be a quadratic field E = Q(sqrt(m)).
-    //We append the tuple <sigma, Ksigma, m>.
-    Ksigma:=FixedField(L,[GalLmap(sigma)]);
-    assert Degree(Ksigma) in [2,#GalL/2];
-    Kprec:=BaseNumberFieldExtra(DefiningPolynomial(Ksigma),endo_prec);
+  // Transport by c_n: b :-> n*b*n^-1, with matrix P on Basis(O). The action
+  // becomes c_n o sigma o c_n^-1, i.e. S :-> P^-1*S*P (P is in GL_4(Z)).
+  Obm:=Matrix(Rationals(), [ Eltseq(b) : b in Obasis ]);
+  P := Matrix([ Solution(Obm, Vector(Rationals(), Eltseq(n*b*n^-1))) : b in Obasis ]);
+  MZ4 := MatrixRing(Integers(), 4);
+  assert IsCoercible(MZ4, P) and Abs(Determinant(P)) eq 1;
+  action := map< GalL -> MZ4 | [ <s, MZ4!(P^-1*ChangeRing(action(s), Rationals())*P)> : s in GalL ] >;
 
-    XK:=ChangeRing(X,Kprec);
-    A1,A2,A3:=HeuristicEndomorphismAlgebra(XK);
-    tr,E:=IsNumberField(A2);
-    assert tr;
-    assert Degree(E) le 2;
-    Append(~endos, <sigma, Ksigma,SquarefreeFactorization(Discriminant(E)) >);
+  // sigma goes to the w in Aut(O,mu) with w^-1*b_i*w = sigma(b_i) for all i;
+  // conjugation determines w in B^x/Q^x, so there is at most one. A match
+  // for every sigma means every image lies in Aut(O,mu).
+  AutFull:=Aut(O,mufix);
+  DA:=Domain(AutFull);
+  conj := func< w | Matrix([ Solution(Obm, Vector(Rationals(), Eltseq(w^-1*b*w))) : b in Obasis ]) >;
+  conjDA := [ <g, conj(AutFull(g)`element)> : g in DA ];
+  pairs := [];
+  for sigma in GalL do
+    S := ChangeRing(action(sigma), Rationals());
+    hits := [ e[1] : e in conjDA | e[2] eq S ];
+    error if #hits ne 1,
+      Sprintf("EndomorphismRepresentationPQM: %o elements of Aut(O,mu) act on O as a Galois element does, not 1", #hits);
+    Append(~pairs, <sigma, hits[1]>);
   end for;
-
-
-  //End(Jac(X)) over Ksigma is equal to Q(sqrt(m)), which means it is fixed by an 
-  //element in Autmu(O) of norm m (up to squares).
-  //We map sigma to this element in Autmu(O).
-  tup_mu:=[ tup : tup in endos | SquarefreeFactorization(Rationals()!(mu^2)) eq tup[3] ];
-  assert #tup_mu eq 1;
-  sigma_mu := tup_mu[1][1];
-  aut_mu:=autsL!FieldAutomorphism(L,GalLmap(sigma_mu));
-
-  tup_chi:=[ tup : tup in endos | SquarefreeFactorization(Rationals()!(chi^2)) eq tup[3] ];
-  assert #tup_chi eq 1;
-  sigma_chi := tup_chi[1][1];
-  aut_chi:=autsL!FieldAutomorphism(L,GalLmap(sigma_chi));
-
-  assert GalL eq sub< GalL | sigma_mu, sigma_chi >;
-
-  //MAGMA composes from left to right, need to think about what it means for this map!!
-  elts:= [ <autsL!(aut_mu^l*aut_chi^k), wmu^l*wchi^k> : l in [0..#GalL/2-1], k in [0..1] ];
-  galmap_init:=map< autsL -> Domain(AutFull) | elts >;
-  GalLmap2:=map< GalL -> autsL | mp :-> autsL!FieldAutomorphism(L,GalLmap(mp)) >;
-  endomorphism_rep := GalLmap2*galmap_init*AutFull;
+  endomorphism_rep := map< GalL -> DA | pairs > * AutFull;
   assert MapIsHomomorphism(endomorphism_rep);
 
-  return GalL, GalLmap2, endomorphism_rep, O;
+  return GalL, GalLmap2, endomorphism_rep, O, action, mufix;
 
 end intrinsic;
 
