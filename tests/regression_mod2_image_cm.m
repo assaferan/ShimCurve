@@ -21,20 +21,25 @@ else
   end try;
   TestAssert(refused, "Mod2GaloisMapPQM: CM case without D is refused");
 
-  // End holds no maximal order of discriminant 6 (it does of 10 and 26), so
-  // the discriminant and maximality filter on the O_mu must refuse D = 6.
-  refused := false;
-  try
-    _ := Mod2GaloisMapPQM(X : D := 6);
-  catch e
-    // Sprintf breaks long messages across lines; rejoin the words.
-    refused := "contains no maximal order of discriminant 6" in &cat [ w cat " " : w in Split(e`Object, " \n") ];
-  end try;
-  TestAssert(refused, "Mod2GaloisMapPQM: CM case with D = 6 is refused");
+  // End holds no maximal order of discriminant 6 or 14 (it does of 10 and 26),
+  // so the filter on the O_mu must refuse them. For D = 14 some O_mu has
+  // discriminant 14 but is not maximal: only the maximality test refuses it.
+  for DD in [6, 14] do
+    refused := false;
+    try
+      _ := Mod2GaloisMapPQM(X : D := DD);
+    catch e
+      // Sprintf breaks long messages across lines; rejoin the words.
+      refused := Sprintf("contains no maximal order of discriminant %o ", DD)
+                 in &cat [ w cat " " : w in Split(e`Object, " \n") ];
+    end try;
+    TestAssert(refused, Sprintf("Mod2GaloisMapPQM: CM case with D = %o is refused", DD));
+  end for;
 
-  // D = 5 (K = Q(sqrt(-5)), so mu = sqrt(-5) is central) and D = 2 are not
-  // discriminants of indefinite quaternion algebras; refuse them up front.
-  for DD in [5, 2] do
+  // D = 5 (K = Q(sqrt(-5)), so mu = sqrt(-5) is central), D = 2 and D = 40
+  // are not discriminants of indefinite quaternion algebras; refuse them up
+  // front. Without that, mu = 2*mu0 (mu0^2 = -10) makes D = 40 pass.
+  for DD in [5, 2, 40] do
     refused := false;
     try
       _ := Mod2GaloisMapPQM(X : D := DD);
