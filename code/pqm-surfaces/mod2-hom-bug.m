@@ -25,7 +25,7 @@ frootsC:=[ CC!Evaluate(a,embC) : a in frootsM ];
 
 XR:=RiemannSurface(f,2 : Precision:=prec);
 BPM:=ChangeRing(BigPeriodMatrix(XR),CC);
-Q:=AbelJacobi(XR![frootsC[2],0],XR`BasePoint);
+Q:=AbelJacobi(XR![frootsC[2],0],BasePoint(XR));
 
 Latendo:=RealLatticeOfPeriodMatrix(BPM);
 IsCoercible(Latendo,Eltseq(RealVector(2*Q)));
@@ -43,7 +43,7 @@ base_point_endo := X`base_point;
 
 XR:=RiemannSurface(f,2 : Precision:=prec);
 
-base_point_magma:= XR`BasePoint;
+base_point_magma:= BasePoint(XR);
 
 base_point_magma; //(-6.903181565, 0.0000000000)
 base_point_endo; //(1 : -5 : 1)
@@ -74,7 +74,7 @@ frootsC:=[ CC!Evaluate(a,embC) : a in frootsM ];
 //We can compute endos directly from the period matrix
 XR:=RiemannSurface(f,2 : Precision:=prec);
 BPM:=ChangeRing(BigPeriodMatrix(XR),CC);
-Q:=AbelJacobi(XR![frootsC[2],0],XR`BasePoint);
+Q:=AbelJacobi(XR![frootsC[2],0],BasePoint(XR));
 
 Latendo:=RealLatticeOfPeriodMatrix(BPM);
 IsCoercible(Latendo,Eltseq(RealVector(2*Q)));

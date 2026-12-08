@@ -27,4 +27,14 @@ else
 
   mod2rep := mod2Galoisimage(X);
   TestAssert(IsGLConjugate(mod2rep, rho2_image_GL4grp), "Enhanced mod-2 image is GL-conjugate to mod2Galoisimage");
+
+  // End is a quaternion order of discriminant 12, so D = 6 must be refused.
+  refused := false;
+  try
+    _ := Mod2GaloisMapPQM(X : D := 6);
+  catch e
+    // Sprintf breaks long messages across lines; rejoin the words.
+    refused := "is a quaternion order of discriminant 12, not 6" in &cat [ w cat " " : w in Split(e`Object, " \n") ];
+  end try;
+  TestAssert(Discriminant(O) eq 12 and refused, "Mod2GaloisMapPQM: quaternion case with D = 6 is refused");
 end if;
