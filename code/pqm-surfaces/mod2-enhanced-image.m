@@ -268,20 +268,20 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   endosM2:=[ ChangeRing(m[1],CC) : m in endos ];
   endosM4:=[ ChangeRing(m[2],Rationals()) : m in endos ]; 
   if not is_cm then
-  Bmat:=MatrixAlgebra< Rationals(), 4 | endosM4 >;
-  tr, B, maptoB := IsQuaternionAlgebra(Bmat);
-  //assert maptoB is indeed an algebra-hom
-  assert forall(b){ [Bmat.u,Bmat.v] : u,v in [1..4] | maptoB(Bmat.u*Bmat.v) eq maptoB(Bmat.u)*maptoB(Bmat.v) };
+    Bmat:=MatrixAlgebra< Rationals(), 4 | endosM4 >;
+    tr, B, maptoB := IsQuaternionAlgebra(Bmat);
+    //assert maptoB is indeed an algebra-hom
+    assert forall(b){ [Bmat.u,Bmat.v] : u,v in [1..4] | maptoB(Bmat.u*Bmat.v) eq maptoB(Bmat.u)*maptoB(Bmat.v) };
 
-  Obasis:=[ maptoB(b) : b in endosM4 ];
-  O:=QuaternionOrder(Obasis : IsBasis:=true);
-  assert Basis(O) eq Obasis;
-  error if D ne 0 and Discriminant(O) ne D,
-    Sprintf("Mod2GaloisMapPQM: End(Jac(X)_Qbar) is a quaternion order of discriminant %o, not %o", Discriminant(O), D);
-  if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] quaternion order O from periods (disc=%o)\n", Cputime(t0), Discriminant(O); end if;
-  a,b,c,d:=Explode(endosM2);
-  OtoM2C := map< O -> KMatrixSpace(CC,2,2) | a :-> &+[ Eltseq(O!a)[i]*endosM2[i] : i in [1..4] ] >;
-  assert forall(e){ Basis(O)[i] : i in [1..4] | OtoM2C(Basis(O)[i]) eq endosM2[i] };
+    Obasis:=[ maptoB(b) : b in endosM4 ];
+    O:=QuaternionOrder(Obasis : IsBasis:=true);
+    assert Basis(O) eq Obasis;
+    error if D ne 0 and Discriminant(O) ne D,
+      Sprintf("Mod2GaloisMapPQM: End(Jac(X)_Qbar) is a quaternion order of discriminant %o, not %o", Discriminant(O), D);
+    if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] quaternion order O from periods (disc=%o)\n", Cputime(t0), Discriminant(O); end if;
+    a,b,c,d:=Explode(endosM2);
+    OtoM2C := map< O -> KMatrixSpace(CC,2,2) | a :-> &+[ Eltseq(O!a)[i]*endosM2[i] : i in [1..4] ] >;
+    assert forall(e){ Basis(O)[i] : i in [1..4] | OtoM2C(Basis(O)[i]) eq endosM2[i] };
   else
     // Exact tangent matrices, from a period matrix at endo_prec (CHIMP is
     // slow on this at low precision), rewritten in the Z-basis endosM4.
@@ -413,11 +413,11 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   // The 16 elements of O/2 (QM) or Lambda-bar (CM): their tangent matrices
   // elts_an and the labels returned by enhancedmap.
   if not is_cm then
-  Omod2:=quo(O,2);
-  //Omod2_eltsCC:=[ (coef[1]*a + coef[2]*b + coef[3]*c + coef[4]*d) : coef in coefs ];
-  O_elts:=[ O!(coef[1]*Obasis[1] + coef[2]*Obasis[2] + coef[3]*Obasis[3] + coef[4]*Obasis[4]) : coef in coefs ];
-  elts_an := [ OtoM2C(a) : a in O_elts ];
-  elts_lab := [ Omod2!a : a in O_elts ];
+    Omod2:=quo(O,2);
+    //Omod2_eltsCC:=[ (coef[1]*a + coef[2]*b + coef[3]*c + coef[4]*d) : coef in coefs ];
+    O_elts:=[ O!(coef[1]*Obasis[1] + coef[2]*Obasis[2] + coef[3]*Obasis[3] + coef[4]*Obasis[4]) : coef in coefs ];
+    elts_an := [ OtoM2C(a) : a in O_elts ];
+    elts_lab := [ Omod2!a : a in O_elts ];
   else
     elts_an := [ &+[ coef[i]*LamM2[i] : i in [1..4] ] : coef in coefs ];
     elts_lab := [ Vector(GF(2), coef) : coef in coefs ];
@@ -465,9 +465,9 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] Galois loop done\n", Cputime(t0); end if;
   
   if not is_cm then
-  Omod2_elts := elts_lab;
-  enhancedmap:=map< Gal -> Omod2_elts | map_init >;
-  assert enhancedmap(Id(Gal)) eq Omod2![1,0,0,0];
+    Omod2_elts := elts_lab;
+    enhancedmap:=map< Gal -> Omod2_elts | map_init >;
+    assert enhancedmap(Id(Gal)) eq Omod2![1,0,0,0];
   else
     enhancedmap := map< Gal -> VectorSpace(GF(2), 4) | map_init >;
     assert enhancedmap(Id(Gal)) eq lambda_bar_coords(Lam, IdentityMatrix(Integers(), 4));
@@ -479,7 +479,7 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   if GaloisAction then
     if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] Galois action on O ...\n", Cputime(t0); end if;
     if not is_cm then
-    endoaction := galois_action_on_O(GeometricEndomorphismRepresentation(BPM, RationalsExtra(prec)), endosM4, Gal, map, M, embC, prec);
+      endoaction := galois_action_on_O(GeometricEndomorphismRepresentation(BPM, RationalsExtra(prec)), endosM4, Gal, map, M, embC, prec);
     else
       // Transport the action on End to Lambda: T = C*S*C^-1, C the rows of
       // Lambda's basis in End coordinates. T integral = Lambda Galois-stable.
