@@ -130,7 +130,8 @@ function cm_lambda(R, A, D)
     Obm := Matrix(Rationals(), [ Eltseq(b) : b in Ob ]);
     inO := func< Mx | IsConsistent(Obm, Vector(Rationals(), Eltseq(Mx))) and
                       IsCoercible(RSpace(Integers(), 4), Solution(Obm, Vector(Rationals(), Eltseq(Mx)))) >;
-    if not (inO(I4) and forall{ <a, b> : a, b in Ob | inO(a*b) }) then continue; end if;
+    // A central mu (mu in K) is not in its own fixed ring; skip it.
+    if not (inO(I4) and inO(mu) and forall{ <a, b> : a, b in Ob | inO(a*b) }) then continue; end if;
     tr, B, phi := IsQuaternionAlgebra(MatrixAlgebra< Rationals(), 4 | Ob >);
     if not tr then continue; end if;
     O := QuaternionOrder([ phi(b) : b in Ob ]);
@@ -238,6 +239,9 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
       "Mod2GaloisMapPQM: End(Jac(X)_Qbar) tensor Q is neither a quaternion algebra nor of dimension 8";
     error if D eq 0,
       "Mod2GaloisMapPQM: End(Jac(X)_Qbar) tensor Q is M_2(K) with K imaginary quadratic; pass the discriminant D of the quaternion order (maximal orders of several discriminants can embed)";
+    // O is a maximal order in an indefinite quaternion algebra over Q.
+    error if D lt 0 or not IsSquarefree(D) or IsOdd(#PrimeDivisors(D)),
+      Sprintf("Mod2GaloisMapPQM: D = %o is not the discriminant of an indefinite quaternion algebra over Q (a squarefree product of an even number of primes)", D);
   end if;
   if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] HeuristicEndomorphismAlgebra done\n", Cputime(t0); end if;
 

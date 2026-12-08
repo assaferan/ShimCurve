@@ -32,6 +32,19 @@ else
   end try;
   TestAssert(refused, "Mod2GaloisMapPQM: CM case with D = 6 is refused");
 
+  // D = 5 (K = Q(sqrt(-5)), so mu = sqrt(-5) is central) and D = 2 are not
+  // discriminants of indefinite quaternion algebras; refuse them up front.
+  for DD in [5, 2] do
+    refused := false;
+    try
+      _ := Mod2GaloisMapPQM(X : D := DD);
+    catch e
+      refused := Sprintf("D = %o is not the discriminant of an indefinite quaternion algebra", DD)
+                 in &cat [ w cat " " : w in Split(e`Object, " \n") ];
+    end try;
+    TestAssert(refused, Sprintf("Mod2GaloisMapPQM: CM case with D = %o is refused as not a discriminant", DD));
+  end for;
+
   GalM, mapM, rho, Lam, act := EnhancedRepresentationMod2PQM(X : D := 10);
 
   // Lambda against End, in the basis Mod2GaloisMapPQM uses for End.
