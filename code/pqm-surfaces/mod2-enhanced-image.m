@@ -198,8 +198,9 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
        CHIMP, which costs time and can raise); otherwise it is false.
    "PQM by O of discriminant D" means End(A_Qbar) contains a maximal order O
    of discriminant D with a principal-polarization-compatible mu, mu^2 = -D.
-   If End tensor Q is a quaternion algebra, O = End and D, if given, must be
-   its discriminant. If End tensor Q = M_2(K), K imaginary quadratic
+   If End tensor Q is a quaternion algebra, O = End and D, if given, must
+   equal Discriminant(End), the reduced discriminant of the order End itself
+   (when End is not maximal, this is not the discriminant of a maximal order). If End tensor Q = M_2(K), K imaginary quadratic
    (geometrically split CM), D must be given: there O is one of the orders
    O_mu, one for each such mu in End up to sign, and the outputs change to
      3. enhancedmap, sigma :-> a_sigma as a vector in GF(2)^4, its coordinates
@@ -210,7 +211,8 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
         End/2End, has F_2-basis the images of lambda_1, ..., lambda_4, and
         lambda_5, ..., lambda_8 lie in 2End. A[2] = Lambda-bar * Q;
      5. endoaction, the Galois action on Lambda in that basis, an 8x8 integer
-        matrix per sigma, with the same convention as in 5 above.
+        matrix per sigma, with the same convention as endoaction in the
+        quaternion case: T(g*h) = T(g)*T(h).
    endo_prec is the precision at which the endomorphisms are algebraised in
    the CM case (used only there).
    Optional timing_steps:=true prints cumulative CPU time after each major step (for locating stalls).}
@@ -336,6 +338,10 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
       "Mod2GaloisMapPQM: the endomorphisms algebraised at endo_prec do not span the End found at prec";
     Ui := U^-1;
     gens := [ < &+[ Ui[i,j]*gens[j][1] : j in [1..#gens] ], endosM4[i] > : i in [1..#gens] ];
+    // gens[i][2] := endosM4[i] is justified only if the exact tangent matrices,
+    // embedded, are the prec ones endosM2 (the same R-basis).
+    error if exists{ i : i in [1..#gens] | Max([ Abs(c) : c in Eltseq(ChangeRing(EmbedMatrixExtra(gens[i][1]), CC) - endosM2[i]) ]) gt RR!10^(-(prec div 2)) },
+      "Mod2GaloisMapPQM: the tangent matrices algebraised at endo_prec do not match those at prec";
     Lam, Lcoords, nmu := cm_lambda(endosM4, [ g[1] : g in gens ], D);
     O := Lam;
     if timing_steps then printf "[Mod2GaloisMapPQM +%os cpu] CM case: Lambda from %o mu (up to sign)\n", Cputime(t0), nmu; end if;
