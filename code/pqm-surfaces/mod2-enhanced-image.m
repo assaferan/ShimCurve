@@ -30,7 +30,7 @@ end function;
 function galois_action_on_O(gens, homology, Gal, galmap, M, embC, prec)
   MZ4 := MatrixRing(Integers(), #homology);
   error if [ ChangeRing(g[2], Rationals()) : g in gens ] ne homology,
-    "galois_action_on_O: the algebraised endomorphisms are not the basis of O";
+    "galois_action_on_O: the algebraised endomorphisms do not have the given homology basis";
   K := BaseRing(gens[1][1]);
   if Type(K) eq FldRat or Degree(K) eq 1 then
     return map< Gal -> MZ4 | s :-> MZ4!1 >;
@@ -114,6 +114,8 @@ function cm_lambda(R, A, D)
   // Tr(mu*Rosati(mu)) = Tr(-mu^2) = 4D: a finite search.
   LP := LatticeWithGram(P);
   mus := [ vec2M(Vector(Rationals(), Coordinates(t[1]))) : t in ShortVectors(LP, 4*D, 4*D) ];
+  // ros(m) eq -m is a redundant safeguard: positivity of the Rosati form
+  // with Tr(m*ros(m)) = 4D and m^2 = -D already forces it.
   mus := [ m : m in mus | m*m eq -D*I4 and ros(m) eq -m ];
   Os := [];
   for mu in mus do
@@ -194,13 +196,16 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
     5. endoaction, the Galois action on O: sigma :-> S, an integer matrix with
        sigma(b_i) = sum_j S[i,j] b_j for the basis b_i of O. Being induced by
        the right action in 2, S(g*h) = S(g)*S(h). It is computed
-       only when GaloisAction:=true (it algebraises the endomorphisms with
-       CHIMP, which costs time and can raise); otherwise it is false.
+       only when GaloisAction:=true; otherwise it is false. In the quaternion
+       case only GaloisAction:=true algebraises the endomorphisms with CHIMP
+       (costly, and can raise); in the CM case they are always algebraised
+       at endo_prec (see below).
    "PQM by O of discriminant D" means End(A_Qbar) contains a maximal order O
    of discriminant D with a principal-polarization-compatible mu, mu^2 = -D.
    If End tensor Q is a quaternion algebra, O = End and D, if given, must
    equal Discriminant(End), the reduced discriminant of the order End itself
-   (when End is not maximal, this is not the discriminant of a maximal order). If End tensor Q = M_2(K), K imaginary quadratic
+   (when End is not maximal, this is not the discriminant of a maximal
+   order). If End tensor Q = M_2(K), K imaginary quadratic
    (geometrically split CM), D must be given: there O is one of the orders
    O_mu, one for each such mu in End up to sign, and the outputs change to
      3. enhancedmap, sigma :-> a_sigma as a vector in GF(2)^4, its coordinates
@@ -214,7 +219,8 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
         matrix per sigma, with the same convention as endoaction in the
         quaternion case: T(g*h) = T(g)*T(h).
    endo_prec is the precision at which the endomorphisms are algebraised in
-   the CM case (used only there).
+   the CM case (used only there; this always runs, whatever GaloisAction,
+   and can raise).
    Optional timing_steps:=true prints cumulative CPU time after each major step (for locating stalls).}
 
   t0 := Cputime();
