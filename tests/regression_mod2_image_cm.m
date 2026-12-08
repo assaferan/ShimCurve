@@ -50,8 +50,15 @@ else
   TestAssert(forall{ r : r in R | inLam(2*r) }, "Lambda contains 2*End");
   TestAssert(inLam(IdentityMatrix(Integers(), 4)) and forall{ <a, b> : a, b in Lam | inLam(a*b) },
     "Lambda is a ring");
-  TestAssert(forall{ g : g in GalM | Abs(Determinant(act(g))) eq 1 },
-    "Lambda is Galois-stable");
+  // The code checks only that act(g) is integral; check that it is a ring
+  // automorphism of Lambda: sigma(lambda_i) = sum_k act(g)[i,k] lambda_k.
+  LamQ := [ ChangeRing(l, Rationals()) : l in Lam ];
+  sig := func< T, y | &+[ c[i]*&+[ T[i,k]*LamQ[k] : k in [1..8] ] : i in [1..8] ]
+                      where c := Solution(Lc, Vector(Rationals(), Eltseq(y))) >;
+  I4Q := IdentityMatrix(Rationals(), 4);
+  TestAssert(forall{ g : g in GalM | sig(act(g), I4Q) eq I4Q and
+                     forall{ <a, b> : a, b in LamQ | sig(act(g), a*b) eq sig(act(g), a)*sig(act(g), b) } },
+    "Galois action on Lambda is by ring automorphisms");
   TestAssert(forall{ <g, h> : g, h in GalM | act(g*h) eq act(g)*act(h) },
     "Galois action on Lambda is a homomorphism");
 
