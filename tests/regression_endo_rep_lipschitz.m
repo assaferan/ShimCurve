@@ -37,5 +37,21 @@ else
     // rho(sigma) = w must act on O as sigma does: w^-1*b*w = sigma(b).
     TestAssert(forall{ g : g in G | conj(B!(rho(g)`element)) eq ChangeRing(act(g), Rationals()) },
       Sprintf("EndomorphismRepresentationPQM: each image acts on O as the computed Galois action on %o", name));
+    // The check above holds by construction. Independently: End over the
+    // fixed field K of an involution sigma is the centralizer Q(w) of w =
+    // rho(sigma), so w^2 has the square class of disc(End_K), from CHIMP.
+    L := OptimizedRepresentation(BaseRing(HeuristicEndomorphismRepresentation(X : Geometric:=true)[1][1]));
+    classes := [];
+    for g in [ g : g in G | Order(g) eq 2 ] do
+      _, w2 := IsScalar((B!(rho(g)`element))^2);
+      img := m(g)(L.1);
+      error if DefiningPolynomial(Parent(img)) ne DefiningPolynomial(L), "regression_endo_rep_lipschitz: L differs from the field of m";
+      K := FixedField(L, [ hom< L -> L | L!Eltseq(img) > ]);
+      _, EK := HeuristicEndomorphismAlgebra(ChangeRing(X, BaseNumberFieldExtra(DefiningPolynomial(K), 500)));
+      tr, E := IsNumberField(EK);
+      Append(~classes, <SquarefreeFactorization(Rationals()!w2), tr select SquarefreeFactorization(Discriminant(E)) else 0>);
+    end for;
+    TestAssert(forall{ c : c in classes | c[1] eq c[2] },
+      Sprintf("EndomorphismRepresentationPQM: each involution acts by w with Q(w) = End over its fixed field on %o (w^2 vs disc: %o)", name, classes));
   end for;
 end if;

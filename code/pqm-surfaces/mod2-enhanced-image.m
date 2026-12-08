@@ -525,11 +525,12 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
    with mu_X^2 = -disc(O). Galois preserves mu_X, which need not be +-mu, so
    End is identified with O through b :-> n*b*n^-1 for an n in N(O) with
    n*mu_X*n^-1 = +-mu: the endomorphism with homology endos[i] is
-   n*Basis(O)[i]*n^-1. If no such n exists, Jac(X) does not lie on the
-   Shimura curve for (O, mu), and an error is raised. n is unique up to the
+   n*Basis(O)[i]*n^-1. The search is bounded by |nrd(n)| <= disc(O)^2, and
+   an error is raised if it finds no such n. n is unique up to the
    stabilizer of mu, so outputs 3 and 5 are defined up to conjugation in
-   Aut(O,mu). A given mu must lie in an algebra with the presentation of
-   Algebra(O) (as output 6 of another curve with the same B does), and in O.
+   Aut(O,mu). A given mu must be an element of Algebra(O), or of an algebra
+   whose basis has the same multiplication table (as output 6 of another
+   curve with the same B is), and must lie in O.
    The action is computed from the endomorphisms algebraised by CHIMP, and w
    is the unique element of Aut(O,mu) whose conjugation agrees with it; an
    error is raised if there is none (or more than one). A cyclic Gal(L) of
@@ -588,11 +589,11 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
   else
     error if Type(mu) ne AlgQuatElt or Type(BaseRing(Parent(mu))) ne FldRat,
       "EndomorphismRepresentationPQM: mu must be an element of a quaternion algebra over Q";
-    a1, b1 := StandardForm(Parent(mu));
-    a2, b2 := StandardForm(B);
-    error if [a1, b1] ne [a2, b2],
-      "EndomorphismRepresentationPQM: mu must lie in an algebra with the presentation of Algebra(O)";
-    mufix := B!Eltseq(mu);
+    // Copying coordinates is an isomorphism only if the bases multiply alike.
+    A := Parent(mu);
+    error if not A cmpeq B and [ Eltseq(u*v) : u, v in Basis(A) ] ne [ Eltseq(u*v) : u, v in Basis(B) ],
+      "EndomorphismRepresentationPQM: mu must lie in Algebra(O) or in an algebra whose basis has the same multiplication table";
+    mufix := A cmpeq B select mu else B!Eltseq(mu);
     error if not mufix in O or mufix^2 ne -Discriminant(O),
       "EndomorphismRepresentationPQM: mu must lie in O with mu^2 = -disc(O)";
   end if;
@@ -616,7 +617,7 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
     if found then break; end if;
   end for;
   error if not found,
-    "EndomorphismRepresentationPQM: the curve does not lie on the Shimura curve for (O, mu): no n in N(O) takes its polarization to +-mu";
+    Sprintf("EndomorphismRepresentationPQM: no n in N(O) with |nrd(n)| <= disc(O)^2 = %o takes the polarization of Jac(X) to +-mu", Discriminant(O)^2);
   // The algebraised endomorphisms; their field is the endomorphism field L.
   gens:=HeuristicEndomorphismRepresentation(X : Geometric:=true);
   L:=OptimizedRepresentation(BaseRing(gens[1][1]));
