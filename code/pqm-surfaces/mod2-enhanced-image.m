@@ -528,9 +528,9 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
    n*Basis(O)[i]*n^-1. The search is bounded by |nrd(n)| <= disc(O)^2, and
    an error is raised if it finds no such n. n is unique up to the
    stabilizer of mu, so outputs 3 and 5 are defined up to conjugation in
-   Aut(O,mu). A given mu must be an element of Algebra(O), or of an algebra
-   whose basis has the same multiplication table (as output 6 of another
-   curve with the same B is), and must lie in O.
+   Aut(O,mu). A given mu must be an element of Algebra(O) or of O, or of an
+   algebra whose basis has the same multiplication table (as output 6 of
+   another curve with the same B is), and must lie in O.
    The action is computed from the endomorphisms algebraised by CHIMP, and w
    is the unique element of Aut(O,mu) whose conjugation agrees with it; an
    error is raised if there is none (or more than one). A cyclic Gal(L) of
@@ -587,6 +587,8 @@ intrinsic Mod2GaloisMapPQM(X::CrvHyp : prec:=30, timing_steps:=false, GaloisActi
     error if not tr, "EndomorphismRepresentationPQM: HasPolarizedElementOfDegree(O,1) found no mu";
     mufix := B!mufix;
   else
+    // An order element (such as O!mu) is taken in its algebra.
+    if Type(mu) eq AlgQuatOrdElt then mu := Algebra(Parent(mu))!mu; end if;
     error if Type(mu) ne AlgQuatElt or Type(BaseRing(Parent(mu))) ne FldRat,
       "EndomorphismRepresentationPQM: mu must be an element of a quaternion algebra over Q";
     // Copying coordinates is an isomorphism only if the bases multiply alike.

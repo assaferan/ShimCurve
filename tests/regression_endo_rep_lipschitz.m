@@ -27,13 +27,21 @@ else
     B := Algebra(O);
     Obm := Matrix(Rationals(), [ Eltseq(b) : b in OB ]);
     conj := func< w | Matrix([ Solution(Obm, Vector(Rationals(), Eltseq(w^-1*b*w))) : b in OB ]) >;
-    // The images lie in Aut(O, mu) for the default mu, compared by their
-    // conjugation action on O (B^x/Q^x elements of different maps).
+    // Guards the transport by n: matching in Aut(O, mu_X) of the curve's own
+    // polarization, untransported, passes every other check here. Compared
+    // by conjugation on O, as Aut(O, mu) of different calls differ as maps.
     _, muH := HasPolarizedElementOfDegree(O, 1);
     _, imH := Aut(O, B!muH);
     autconj := [ conj(B!(e`element)) : e in imH ];
     TestAssert(mu eq B!muH and forall{ g : g in G | conj(B!(rho(g)`element)) in autconj },
-      Sprintf("EndomorphismRepresentationPQM: the images lie in Aut(O, mu) for the default mu on %o", name));
+      Sprintf("EndomorphismRepresentationPQM: the images lie in Aut(O, mu) for the default mu, not of the curve's own polarization, on %o", name));
+    // mu given as O!mu gives the same result. The second call builds its own
+    // B and Gal(L/Q), so compare coordinates and match sigma by its action on L.
+    GO, mO, rhoO, _, _, muO := EndomorphismRepresentationPQM(X : mu := O!mu);
+    onL := func< mm, h | Eltseq(mm(h)((mm(h)`L).1)) >;
+    TestAssert(Eltseq(muO) eq Eltseq(mu) and forall{ g : g in G | exists{ h : h in GO |
+        onL(mO, h) eq onL(m, g) and conj(B!Eltseq(rhoO(h)`element)) eq conj(B!(rho(g)`element)) } },
+      Sprintf("EndomorphismRepresentationPQM: mu given as O!mu gives the same mu and images as mu on %o", name));
     // rho(sigma) = w must act on O as sigma does: w^-1*b*w = sigma(b).
     TestAssert(forall{ g : g in G | conj(B!(rho(g)`element)) eq ChangeRing(act(g), Rationals()) },
       Sprintf("EndomorphismRepresentationPQM: each image acts on O as the computed Galois action on %o", name));
