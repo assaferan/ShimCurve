@@ -24,6 +24,7 @@ TestRestoreCounts([0, 0, 0]);
 RunTestFile("tests/selftest_helpers.m", chimp_spec);
 RunTestFile("tests/smoke_intrinsics.m", chimp_spec);
 RunTestFile("tests/regression_enumerateH_small.m", chimp_spec);
+RunTestFile("tests/regression_normalizer_plus.m", chimp_spec);
 RunTestFile("tests/regression_polarized_element.m", chimp_spec);
 RunTestFile("tests/regression_polarized_classes.m", chimp_spec);
 RunTestFile("tests/regression_gerbiness.m", chimp_spec);

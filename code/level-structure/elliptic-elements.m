@@ -1,57 +1,23 @@
 
-intrinsic NormalizerPlusGenerators(O::AlgQuatOrd) -> SeqEnum 
-  {return generators of the positive norm elements which normalize O}
-  if Discriminant(O) eq 6 then 
-    B6<i6,j6>:=QuaternionAlgebra<Rationals() | -1,3 >;
-    B:=QuaternionAlgebra(O);
-    tr,map:=IsIsomorphic(B6,B : Isomorphism:=true);
-    assert tr;
-    B6elliptic_elts:=[3*i6 + i6*j6, 1+i6, 3+3*i6+j6+i6*j6];
-    Oelliptic_elts:=[ O!map(a) : a in B6elliptic_elts ];
-    assert Set([ Norm(a) : a in Oelliptic_elts ]) eq {2,6,12};
+intrinsic NormalizerPlusGenerators(O::AlgQuatOrd, mu::AlgQuatElt) -> SeqEnum
+  {Standard generators a_1, b_1, ..., a_h, b_h, e_1, ..., e_r (in O) of Gamma_mu =
+  O^1 <w_d : d in AutMuALSubgroup(O, mu)>, the positive norm part of the image of
+  Aut(O,mu) O^x in B^x/Q^x, with [a_1,b_1] ... [a_h,b_h] e_1 ... e_r scalar; see
+  NormalizerPlusData.}
+  gens := NormalizerPlusData(O, mu);
+  return gens;
+end intrinsic;
 
-    e2,e4,e6:=Explode(Oelliptic_elts);
-    assert IsScalar(e6^6); assert IsScalar(e4^4); assert IsScalar(e2^2);
-    assert IsScalar(&*Oelliptic_elts);
-    return Oelliptic_elts;
-  elif Discriminant(O) eq 10 then 
-    //Elkies 
-    B10<b,e>:=QuaternionAlgebra<Rationals() | -2,5 >;
-    s2:=b;
-    s2p:=2*e+5*b-b*e;
-    s2pp:=5*b-b*e;
-    s3:=2*b-e-1;
+intrinsic NormalizerPlusGenerators(O::AlgQuatOrd, mu::AlgQuatOrdElt) -> SeqEnum
+  {Generators (in O) of Gamma_mu; see NormalizerPlusData.}
+  return NormalizerPlusGenerators(O, Algebra(O)!mu);
+end intrinsic;
 
-    B:=QuaternionAlgebra(O);
-    tr,map:=IsIsomorphic(B10,B : Isomorphism:=true);
-    assert tr;
-    B10elliptic_elts:=[ s2,s2p,s2pp,s3];
-    assert IsScalar(&*B10elliptic_elts);
-    assert IsScalar(s2^2); assert IsScalar(s2p^2); assert IsScalar(s2pp^2); assert IsScalar(s3^3);
-    Oelliptic_elts:=[ O!map(a) : a in B10elliptic_elts ];
-    //assert Set([ Norm(a) : a in Oelliptic_elts ]) eq {2,6,12};
-    return Oelliptic_elts;
-  elif Discriminant(O) eq 15 then 
-    B15<c,e>:=QuaternionAlgebra<Rationals() | -3,5 >;
-    s2:=4*c-3*e;
-    s2p:=5*c-3*e-c*e;
-    s2pp:=20*c-9*e-7*c*e;
-    s6:=3+c;
-
-    B:=QuaternionAlgebra(O);
-    tr,map:=IsIsomorphic(B15,B : Isomorphism:=true);
-    assert tr;
-    B15elliptic_elts:=[ s2,s2p,s2pp,s6 ];
-    assert IsScalar(&*B15elliptic_elts);
-    assert IsScalar(s2^2); assert IsScalar(s2p^2); assert IsScalar(s2pp^2); assert IsScalar(s6^6);
-
-    Oelliptic_elts:=[ O!map(a) : a in B15elliptic_elts ];
-    //assert Set([ Norm(a) : a in Oelliptic_elts ]) eq {2,6,12};
-    return Oelliptic_elts;
-
-  else
-    return "oops, not written for this discriminant yet";
-  end if;
+intrinsic NormalizerPlusEllipticElements(O::AlgQuatOrd, mu::AlgQuatOrdElt) -> SeqEnum, SeqEnum
+  {The elliptic standard generators e_1, ..., e_r of Gamma_mu, one per conjugacy
+  class of maximal finite cyclic subgroups, and their orders; see NormalizerPlusData.}
+  _, ells, ords := NormalizerPlusData(O, mu);
+  return ells, ords;
 end intrinsic;
 
 
@@ -109,27 +75,27 @@ intrinsic NormalizerToAutmuO(O::AlgQuatOrd,mu::AlgQuatOrdElt,a::AlgQuatOrdElt) -
   B:=QuaternionAlgebra(O);
   BxmodQx:=QuaternionAlgebraModuloScalars(B);
   proja:=BxmodQx!(B!a);
-  orda:=Order(proja);
-
-  //[ elt : elt in autmuOseq | elt in ker ];
+  // a generator of O^1 or an Atkin-Lehner element has infinite order
+  torsion:=Trace(B!a)^2 lt 4*Norm(B!a);
+  orda:=torsion select Order(proja) else 0;
 
   assert a^2/Norm(a) in O;
   assert Norm(a) gt 0;
-  W:=[];
+  // the first lift; any two differ by the kernel ker
   for w in autmuOseq do 
     if IsSquare(Rationals()!Abs(Norm((w`element)^-1*a))) then
       tr,c:=IsSquare(Rationals()!Abs(Norm((w`element)^-1*a)));
       x:=(1/c)*((w`element)^-1)*a;
-      assert x in O;
+      // a square norm ratio does not put x in O when p^2 | N: try the next w
+      if not x in O then continue; end if;
       assert Norm(x) in {1,-1};
       ell:=Ocirc!<w,O!x>;
-      if Min([ i : i in [1..orda] | ell^i in ker]) eq orda then 
-        Append(~W,ell);
-        //return ell;
+      if (not torsion) or Min([ i : i in [1..orda] | ell^i in ker]) eq orda then 
+        return ell;
       end if;
     end if;
   end for;
-  return W[1];
+  error Sprintf("NormalizerToAutmuO: %o has no lift to Aut(O,mu) x| O^x", a);
 end intrinsic;
 
 intrinsic NormalizerToAutmuO(O::AlgQuatOrd,mu::AlgQuatElt,a::AlgQuatElt) -> AlgQuatEnhElt 
@@ -158,8 +124,7 @@ intrinsic NormalizerPlusGeneratorsEnhanced(O::AlgQuatOrd,mu::AlgQuatOrdElt) -> T
   {return generators of the positive norm elements which normalize O in the enhanced semidirect product}
   ker,kergen:=SemidirectToNormalizerKernel(O,mu);
   Ocirc:=EnhancedSemidirectProduct(O);
-  Nplus:=NormalizerPlusGenerators(O);
-  return [ Ocirc!NormalizerToAutmuO(O,O!mu,O!a) : a in NormalizerPlusGenerators(O) ] cat [Ocirc!kergen];
+  return [ Ocirc!NormalizerToAutmuO(O,O!mu,O!a) : a in NormalizerPlusGenerators(O,mu) ] cat [Ocirc!kergen];
 end intrinsic;
 
 intrinsic NormalizerPlusGeneratorsEnhanced(O::AlgQuatOrd,mu::AlgQuatElt) -> Tup 
@@ -197,15 +162,23 @@ end intrinsic;
 
 
 intrinsic EnhancedEllipticElements(O::AlgQuatOrd,mu::AlgQuatOrdElt) -> SeqEnum 
-  {return the elliptic elements}
+  {return lifts of the elliptic elements of NormalizerPlusEllipticElements, in the same order}
   Ocirc:=EnhancedSemidirectProduct(O);
-  return [ Ocirc!NormalizerToAutmuO(O,mu,a) : a in NormalizerPlusGenerators(O) ];
+  return [ Ocirc!NormalizerToAutmuO(O,mu,a) : a in NormalizerPlusEllipticElements(O,mu) ];
 end intrinsic;
 
 intrinsic EnhancedEllipticElements(O::AlgQuatOrd,mu::AlgQuatElt) -> SeqEnum
   {return the elliptic elements of the enhanced semidirect product}
 
   return EnhancedEllipticElements(O,O!mu);
+end intrinsic;
+
+intrinsic EnhancedStandardGenerators(O::AlgQuatOrd,mu::AlgQuatElt) -> SeqEnum
+  {Lifts of the standard generators a_1, b_1, ..., a_h, b_h, e_1, ..., e_r of
+  Gamma_mu (NormalizerPlusGenerators), in the same order. Their monodromy is a
+  tuple with prod [alpha_i,beta_i] prod sigma_j = 1.}
+  Ocirc:=EnhancedSemidirectProduct(O);
+  return [ Ocirc!NormalizerToAutmuO(O,mu,a) : a in NormalizerPlusGenerators(O,mu) ];
 end intrinsic;
 
 

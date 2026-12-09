@@ -18,6 +18,7 @@ code
   level-structure
       {
       aut_mu_O.m
+      normalizer-plus.m
       elliptic-elements.m
       embed-in-GL4.m
       enumerate-H.m

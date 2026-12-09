@@ -10,7 +10,7 @@ print "== data_roundtrip ==";
 D := 99991;
 del := 7;
 N := 11;
-filename := Sprintf("data/genera-tables/genera-D%o-deg%o-N%o.m", D, del, N);
+filename := Sprintf("data/genera-tables/genera-D%o-deg%o-k1-N%o.m", D, del, N);
 
 try
   f := Open(filename, "w");

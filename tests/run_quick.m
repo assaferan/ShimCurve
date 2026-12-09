@@ -12,6 +12,7 @@ TestRestoreCounts([0, 0, 0]);
 RunTestFile("tests/selftest_helpers.m", "");
 RunTestFile("tests/smoke_intrinsics.m", "");
 RunTestFile("tests/regression_enumerateH_small.m", "");
+RunTestFile("tests/regression_normalizer_plus.m", "");
 RunTestFile("tests/regression_polarized_element.m", "");
 RunTestFile("tests/regression_polarized_classes.m", "");
 RunTestFile("tests/regression_gerbiness.m", "");
