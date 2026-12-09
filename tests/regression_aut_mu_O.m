@@ -37,24 +37,25 @@ function AutTestBruteSize(O, mu)
   return count;  // ShortVectors lists each vector up to sign already
 end function;
 
-// Rows of the polarized tables: <row label, i^2, j^2, Z-basis of O, mu,
-// #Aut(O,mu), group label>, in coordinates 1, i, j, k. mu is the one stored before
-// #8 changed the choice of mu; for that mu on 33.11 zeta_6 is not in O.
+// Rows of the polarized tables before the classes: <label of the class of
+// mu (old row label in the comment), i^2, j^2, Z-basis of O, mu, #Aut(O,mu),
+// group label>, in coordinates 1, i, j, k. mu is the old stored one; for
+// 33.33.11.2 zeta_6 is not in O.
 H := 1/2;
 max6 := [[1,0,0,0], [H,H,H,H], [H,-H,H,-H], [H,-H,-H,H]];
 max21 := [[1,0,0,0], [H,H,0,0], [0,0,H,H], [0,0,0,1]];
 cases := [
-  <"21.21", 21, -1, max21, [0,0,-21,0], 4, "C2^2">,
-  <"69.69", 69, -1, max21, [0,0,69,0], 4, "C2^2">,
-  <"33.11", 33, -1, max21, [0,0,66,-11], 4, "C2^2">,
-  <"6.6", 3, -1, max6, [0,0,-6,0], 8, "D4">,
-  <"6.2", 3, -1, max6, [0,2,6,2], 12, "D6">,
-  <"15.5", 15, 2, [[1,0,0,0], [H,0,1/4,3/4], [H,0,1/4,-1/4], [0,H,1/4,1/4]],
+  <"21.21.21.1", 21, -1, max21, [0,0,-21,0], 4, "C2^2">,
+  <"69.69.69.1", 69, -1, max21, [0,0,69,0], 4, "C2^2">,
+  <"33.33.11.2", 33, -1, max21, [0,0,66,-11], 4, "C2^2">,
+  <"6.6.6.1", 3, -1, max6, [0,0,-6,0], 8, "D4">,
+  <"6.6.2.1", 3, -1, max6, [0,2,6,2], 12, "D6">,
+  <"15.15.5.1", 15, 2, [[1,0,0,0], [H,0,1/4,3/4], [H,0,1/4,-1/4], [0,H,1/4,1/4]],
      [0,0,-15/2,-5/2], 12, "D6">,
-  <"6.1", 3, -1, max6, [0,0,-3,1], 4, "C2^2">,
-  <"6.30.1", 3, -1, [[1,0,0,0], [H,H,H,7/2], [H,-H,H,-7/2], [H,-H,-H,3/2]],
+  <"6.6.1.1", 3, -1, max6, [0,0,-3,1], 4, "C2^2">,
+  <"6.30.1.1", 3, -1, [[1,0,0,0], [H,H,H,7/2], [H,-H,H,-7/2], [H,-H,-H,3/2]],
      [0,7,-15,4], 4, "C2^2">,
-  <"15.105.1", 15, 2, [[1,0,0,0], [H,0,1/4,19/4], [H,0,1/4,-9/4], [0,H,1/4,13/4]],
+  <"15.105.1.1", 15, 2, [[1,0,0,0], [H,0,1/4,19/4], [H,0,1/4,-9/4], [0,H,1/4,13/4]],
      [0,67/2,75/4,-97/4], 2, "C2"> ];
 
 for cs in cases do

@@ -28,9 +28,10 @@ for c in cases do
                Sprintf("K has twice the size of ker(f) (%o,%o)", D, del));
 end for;
 
-// Q(mu) = Q(sqrt-3) but zeta_6 is not in O, so the gerbiness is 1: rows 33.11,
-// 51.17, 69.23, 87.29 of the maximal polarized-order file, as <a, b, gens of O,
-// mu> in the basis 1, i, j, k of (a,b). No Q(i) analogue exists: there mu/c
+// Q(mu) = Q(sqrt-3) but zeta_6 is not in O, so the gerbiness is 1: old rows
+// 33.11, 51.17, 69.23, 87.29 of the maximal polarized-order file (mu in the
+// classes 33.33.11.2, 51.51.17.2, 69.69.23.2, 87.87.29.2), as <a, b, gens of
+// O, mu> in the basis 1, i, j, k of (a,b). No Q(i) analogue exists: there mu/c
 // normalizes O and has norm 1, so it lies in O.
 cases := [<33, -1, [[1,0,0,0], [1/2,1/2,0,0], [0,0,1/2,1/2], [0,0,0,1]], [0,0,66,-11]>,
           <51, 5, [[1,0,0,0], [1/2,0,1/10,2/5], [0,0,0,1], [0,1/2,0,1/2]], [0,0,102/5,-17/5]>,
@@ -103,9 +104,9 @@ rows := [Split(l, "?") : l in lines[3..#lines]];
 TestAssertEq(#rows, #S, "One row per record");
 TestAssertEq({#r : r in rows}, {69}, "Every row has 69 fields");
 TestAssertEq({<r[pos], r[Index(cols, "gerbiness")], r[Index(cols, "aut_gerbiness")]> : r in rows},
-             {<"6", "3", "3">}, "Rows for 6.2 at level 3 carry 6, 3, 3");
+             {<"6", "3", "3">}, "Rows for 6.6.2.1 at level 3 carry 6, 3, 3");
 
-// Gerby_gen, the last field of a polarized-order row, is one flat primitive
+// Gerby_gen, field 10 of the 16 of a polarized-order row, is one flat primitive
 // integral vector in the basis of B: a rational multiple of a unit of O
 // commuting with mu, whose class in B^x/Q^x has order gerbiness.
 O := MaximalOrder(QuaternionAlgebra(6));
