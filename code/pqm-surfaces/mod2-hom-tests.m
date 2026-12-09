@@ -10,52 +10,63 @@
 Rx<x>:=PolynomialRing(Rationals());
 
 
+// Computes the mod 2 enhanced representation of X, maps its image to
+// GL(4,2) and asserts it is GL-conjugate to mod2Galoisimage(X). D is passed
+// on; it is required when End tensor Q = M_2(K) (geometrically split CM),
+// where rho2 already lands in GL(4,2) and O is the Z-basis of Lambda.
+procedure check_mod2(X, D)
+    prec:=30;
+    f:=HyperellipticPolynomials(X);
+    XR:=RiemannSurface(f,2 : Precision:=prec);
+
+    printf "The endomorphism package base point is %o\n", SmallBasePoint(X);
+    printf "The magma base point is %o\n", BasePoint(XR);
+
+    GalM,mapM,rho2,O :=EnhancedRepresentationMod2PQM(X : prec:=prec, D:=D);
+    is_cm := Type(O) ne AlgQuatOrd;
+    //create the permutation representation so we can work with the semidirect product as a group
+    //perm_rep:=EnhancedPermutationRepresentationMod2(O,mu);
+
+    rho2_image_gens := [ rho2(a) : a in Generators(GalM) ];
+    if is_cm then
+        rho2_image_GL4gens := rho2_image_gens;
+    else
+        // EndomorphismRepresentationPQM needs End tensor Q a quaternion algebra.
+        Galgrp_end,Galmap_end,rho_end:=EndomorphismRepresentationPQM(X : prec:=prec, quaternionorder:=[]);
+        printf "The group name of the image of the endomorphism representation is %o\n",GroupName(Galgrp_end);
+        printf "The norms of elements in the image of the endomorphism representation are %o\n", Set([ SquarefreeFactorization(Norm(rho_end(g)`element)) : g in Galgrp_end ]);
+        rho2_image_GL4gens := [ GL(4,2)!EnhancedElementInGL4modN(a,2) : a in rho2_image_gens ];
+    end if;
+    rho2_image_GL4grp := sub< GL(4,2) | rho2_image_GL4gens >;
+
+    //check with Mod2EnhancedImage();
+    mod2rep:=mod2Galoisimage(X);
+
+    assert IsGLConjugate(mod2rep,rho2_image_GL4grp);
+
+    print X;
+    if is_cm then
+        printf "Geometrically split CM, D = %o; Z-basis of Lambda:\n%o\n", D, O;
+    else
+        print rho2_image_gens;
+        print Basis(O);
+        print Discriminant(O);
+    end if;
+    print rho2_image_GL4gens;
+    printf "The group name of the image in GL(4,2) is %o\n",GroupName(rho2_image_GL4grp);
+    print "==============================";
+end procedure;
+
+
+
+
 print "LIPSCHITZ EXAMPLES";
 
 
 for t in [19,20,21,22,24,25,26,27,28] do
     try 
-
-        f:=x^5 + 8*x^4 + t*x^3 + 16*x^2-4*x;
-
-        X:=HyperellipticCurve(f);
-        prec:=30;
-        CC:=ComplexField(prec);
-
-        f:=HyperellipticPolynomials(X);
-        XR:=RiemannSurface(f,2 : Precision:=prec);
-
-        printf "The endomorphism package base point is %o\n", SmallBasePoint(X);
-        printf "The magma base point is %o\n", XR`BasePoint;
-
-        Galgrp_end,Galmap_end,rho_end:=EndomorphismRepresentationPQM(X : prec:=prec, quaternionorder:=[]);
-
-        printf "The group name of the image of the endomorphism representation is %o\n",GroupName(Galgrp_end);
-        printf "The norms of elements in the image of the endomorphism representation are %o\n", Set([ SquarefreeFactorization(Norm(rho_end(g)`element)) : g in Galgrp_end ]);
-    
-
-        GalM,mapM,rho2,O :=EnhancedRepresentationMod2PQM(X : prec:=prec);
-        //create the permutation representation so we can work with the semidirect product as a group
-        //perm_rep:=EnhancedPermutationRepresentationMod2(O,mu);
-
-        rho2_image_gens := [ rho2(a) : a in Generators(GalM) ];
-        rho2_image_GL4gens := [ GL(4,2)!EnhancedElementInGL4modN(a,2) : a in rho2_image_gens ];
-        rho2_image_GL4grp := sub< GL(4,2) | rho2_image_GL4gens >;
-
-        //check with Mod2EnhancedImage();
-        mod2rep:=mod2Galoisimage(X);
-
-        assert IsGLConjugate(mod2rep,rho2_image_GL4grp); 
-
-
-
-        X;
-        rho2_image_gens;
-        rho2_image_GL4gens;
-        Basis(O);
-        Discriminant(O);
-        printf "The group name of the image in GL(4,2) is %o\n",GroupName(rho2_image_GL4grp);
-        print "==============================";
+        X:=HyperellipticCurve(x^5 + 8*x^4 + t*x^3 + 16*x^2-4*x);
+        check_mod2(X, 0);
     catch e  
         X;
         e;
@@ -63,6 +74,20 @@ for t in [19,20,21,22,24,25,26,27,28] do
     end try;
 
 end for;
+
+
+print "ISSUE 22 EXAMPLE";
+
+// PQM10_1: End tensor Q = M_2(Q(sqrt(-5))), geometrically split CM, so D is
+// required (maximal orders of discriminants 10 and 26 embed).
+try
+    X:=SimplifiedModel(HyperellipticCurve([-x^5-5*x^3-5*x,0]));
+    check_mod2(X, 10);
+catch e
+    X;
+    e;
+    print "==============================";
+end try;
 
 
 /*
@@ -90,45 +115,10 @@ print "PQM6 EXAMPLES";
 
 for elt in PQM6curves do  
     try
-        C:=HyperellipticCurve(elt);
-        X:=SimplifiedModel(C);
-        prec:=30;
-        CC:=ComplexField(prec);
-
-        f:=HyperellipticPolynomials(X);
-        XR:=RiemannSurface(f,2 : Precision:=prec);
-
-        printf "The endomorphism package base point is %o\n", SmallBasePoint(X);
-        printf "The magma base point is %o\n", XR`BasePoint;
-
-        Galgrp_end,Galmap_end,rho_end:=EndomorphismRepresentationPQM(X : prec:=prec, quaternionorder:=[]);
-
-        printf "The group name of the image of the endomorphism representation is %o\n",GroupName(Galgrp_end);
-        printf "The norms of elements in the image of the endomorphism representation are %o\n", Set([ SquarefreeFactorization(Norm(rho_end(g)`element)) : g in Galgrp_end ]);
-    
-
-        GalM,mapM,rho2,O :=EnhancedRepresentationMod2PQM(X : prec:=prec);
-        //create the permutation representation so we can work with the semidirect product as a group
-        //perm_rep:=EnhancedPermutationRepresentationMod2(O,mu);
-
-        rho2_image_gens := [ rho2(a) : a in Generators(GalM) ];
-        rho2_image_GL4gens := [ GL(4,2)!EnhancedElementInGL4modN(a,2) : a in rho2_image_gens ];
-        rho2_image_GL4grp := sub< GL(4,2) | rho2_image_GL4gens >;
-
-        //check with Mod2EnhancedImage();
-        mod2rep:=mod2Galoisimage(X);
-
-        assert IsGLConjugate(mod2rep,rho2_image_GL4grp); 
-
-
-
-        X;
-        rho2_image_gens;
-        rho2_image_GL4gens;
-        Basis(O);
-        Discriminant(O);
-        printf "The group name of the image in GL(4,2) is %o\n",GroupName(rho2_image_GL4grp);
-        print "==============================";
+        X:=SimplifiedModel(HyperellipticCurve(elt));
+        // Quaternion case: D = 0 skips the disc(End) = D check, so a
+        // non-maximal End is not refused.
+        check_mod2(X, 0);
     catch e  
         X;
         e;
@@ -161,50 +151,16 @@ PQM10curves:=
 
 print "PQM10 EXAMPLES";
 
-for elt in PQM10curves do  
+// PQM10curves[1] is the geometrically split CM curve PQM10_1, already run
+// with D = 10 in the ISSUE 22 block above; the rest are quaternion (D = 0).
+for elt in PQM10curves[2..#PQM10curves] do  
     try
-        C:=HyperellipticCurve(elt);
-        X:=SimplifiedModel(C);
-        prec:=30;
-        CC:=ComplexField(prec);
-
-        f:=HyperellipticPolynomials(X);
-        XR:=RiemannSurface(f,2 : Precision:=prec);
-
-        printf "The endomorphism package base point is %o\n", SmallBasePoint(X);
-        printf "The magma base point is %o\n", XR`BasePoint;
-
-        Galgrp_end,Galmap_end,rho_end:=EndomorphismRepresentationPQM(X : prec:=prec, quaternionorder:=[]);
-
-        printf "The group name of the image of the endomorphism representation is %o\n",GroupName(Galgrp_end);
-        printf "The norms of elements in the image of the endomorphism representation are %o\n", Set([ SquarefreeFactorization(Norm(rho_end(g)`element)) : g in Galgrp_end ]);
-    
-
-        GalM,mapM,rho2,O :=EnhancedRepresentationMod2PQM(X : prec:=prec);
-        //create the permutation representation so we can work with the semidirect product as a group
-        //perm_rep:=EnhancedPermutationRepresentationMod2(O,mu);
-
-        rho2_image_gens := [ rho2(a) : a in Generators(GalM) ];
-        rho2_image_GL4gens := [ GL(4,2)!EnhancedElementInGL4modN(a,2) : a in rho2_image_gens ];
-        rho2_image_GL4grp := sub< GL(4,2) | rho2_image_GL4gens >;
-
-        //check with Mod2EnhancedImage();
-        mod2rep:=mod2Galoisimage(X);
-
-        assert IsGLConjugate(mod2rep,rho2_image_GL4grp); 
-
-
-
-        X;
-        rho2_image_gens;
-        rho2_image_GL4gens;
-        Basis(O);
-        Discriminant(O);
-        printf "The group name of the image in GL(4,2) is %o\n",GroupName(rho2_image_GL4grp);
-        print "==============================";
+        X:=SimplifiedModel(HyperellipticCurve(elt));
+        check_mod2(X, 0);
     catch e  
         X;
         e;
         print "==============================";
     end try;
 end for;
+*/
