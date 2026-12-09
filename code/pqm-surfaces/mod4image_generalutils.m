@@ -1057,7 +1057,7 @@ intrinsic GeometricEndomorphismOrder(X::CrvHyp : prec:=30) -> Any
     f:=HyperellipticPolynomials(X);
     XR:=RiemannSurface(f,2 : Precision:=prec);
     //assert that the basepoint is of the form (x,0)
-    assert Coordinates(XR`BasePoint)[2] eq 0;
+    assert Coordinates(BasePoint(XR))[2] eq 0;
 
     BPM:=ChangeRing(BigPeriodMatrix(XR),CC);
     //endos:=HeuristicEndomorphismRepresentation( X : CC:=true);
