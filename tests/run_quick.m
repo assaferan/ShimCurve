@@ -18,5 +18,6 @@ RunTestFile("tests/regression_polarized_classes.m", "");
 RunTestFile("tests/regression_gerbiness.m", "");
 RunTestFile("tests/regression_aut_mu_O.m", "");
 RunTestFile("tests/regression_polarized_writers.m", "");
+RunTestFile("tests/regression_x0dn_rank.m", "");
 RunTestFile("tests/data_roundtrip.m", "");
 FinishTestRun("Quick test run");

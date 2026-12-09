@@ -18,6 +18,8 @@ intrinsic JLDecomposition(D::RngIntElt, N::RngIntElt, X::Assoc : g:=-1) -> SeqEn
  dims[i] is the dimension of the i-th newform.
  conductor is the prime factorization of prod_i level(f_i)^(mult[i]*dims[i]), as a flat [p,e,...] list.
  Only newforms with trivial character and nonzero multiplicity are included.
+ rank is the analytic rank of J_0^D(N), sum_i mult[i] * analytic_rank(f_i) * dims[i];
+ the rank field of X already holds analytic_rank * dim (see CMFLoad).
  If g is provided, asserts that the weighted sum of dimensions equals g.
  is_simple is true if the Jacobian is simple (one form with multiplicity 1).}
     AmbientLevel := D*N;

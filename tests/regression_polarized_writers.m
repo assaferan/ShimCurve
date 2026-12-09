@@ -92,14 +92,14 @@ header := Read(x0);
 cols := #Split(Split(header, "\n")[1], "|");
 // A row of the old format (mu_label 6.5.1) is refused.
 oldrow := Join(["6.5.1.1.2.0.a.1"] cat ["x" : i in [2..cols]], "|");
-oldrow := Join([i eq 41 select "6.5.1" else s : i -> s in Split(oldrow, "|")], "|");
-TestAssertEq(Split(Split(header, "\n")[1], "|")[41], "mu_label", "X0DN: mu_label is column 41");
+oldrow := Join([i eq 42 select "6.5.1" else s : i -> s in Split(oldrow, "|")], "|");
+TestAssertEq(Split(Split(header, "\n")[1], "|")[42], "mu_label", "X0DN: mu_label is column 42");
 f := Open(x0, "a"); Puts(f, oldrow); delete f;
 err := PWError(func< | X0DNdata(5, 5 : verbose := false)>);
 TestAssert("oldformat" in err and "(6.5.1)" in err, "X0DNdata refuses to resume old-format mu_labels");
 // A last row cut short (no newline) after its mu_label is dropped, not
 // taken as done.
-newrow := Join([i eq 41 select "6.30.1.1" else s : i -> s in Split(oldrow, "|")], "|");
+newrow := Join([i eq 42 select "6.30.1.1" else s : i -> s in Split(oldrow, "|")], "|");
 f := Open(x0, "w"); Put(f, header cat Substring(newrow, 1, #newrow - 20)); delete f;
 _ := X0DNdata(5, 5 : verbose := false);
 TestAssert(Read(x0) eq header, "X0DNdata drops a last row cut short");
