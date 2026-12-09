@@ -50,22 +50,22 @@ reported as skipped, not passed. They were last run against CHIMP commit `8c5936
 # Data for LMFDB
 
 The tables in ```data/genera-tables``` form the table ```gps_shimura_test``` (```data/genera-tables/make-table.m``` describes the columns ```base_genus``` and ```ram_data_elts```). There is one file ```genera-D<order>-deg<deg>-k<k>-N<N>.m``` per order, degree $\deg \mu$, class $k$ and level $N \in \{1, 2, 3, 4, 6\}$, where ```<order>``` is the order label: discB for a maximal order (```genera-D6-deg1-k1-N3.m```) and discB.discO for an Eichler order (```genera-D6.30-deg1-k1-N3.m```), and $k$ is the class of $(O, \pm\mu)$ in ```PolarizedOrderClasses```, the last component of ```mu_label```. The shipped files cover, at every degree with a polarized element:
-- every maximal order with $D < 100$: 400 files, 74304 rows (2198 of them for $D = 6$);
-- the Eichler orders 6.30, 6.42, 10.30, 14.42, 15.30, 21.42 and 22.66: 140 files, 22373 rows.
+- every maximal order with $D < 100$: 400 files for $k = 1$, 74304 rows (2198 of them for $D = 6$), and 250 for $k \ge 2$, 37760 rows;
+- the Eichler orders 6.30, 6.42, 10.30, 14.42, 15.30, 21.42 and 22.66: 140 files for $k = 1$, 22373 rows, and 15 for $k \ge 2$, 6859 rows.
 
-Each file is for the $\mu$ that ```HasPolarizedElementOfDegree``` returns, which is in class $k = 1$ for every shipped file; where a degree has several classes, the others ($k \ge 2$) are not tabulated yet.
+Every class $k$ of ```PolarizedOrderClasses(O, deg)``` is tabulated. A file for $k \ge 2$ is for the representative $\mu$ of class $k$; a file for $k = 1$ is for the $\mu$ that ```HasPolarizedElementOfDegree``` returns, which is the representative of class 1. Of the 108 (order, degree) pairs, 38 have more than one class. For maximal orders, written D.deg here (87.1 is $D = 87$ in degree 1), there are four classes for 87.1, 93.3 and 95.1, three for 35.1, 51.1, 57.3, 65.1, 74.1, 77.7, 85.5, 86.1 and 91.1, and two for 23 more pairs. For Eichler orders, named by their order label discB.discO, there are two classes for 14.42 in degree 3, for 15.30 in degree 2 and for 21.42 in degree 6.
 
 The labels of the subgroups (and with them generators, Glabel, psl2label, ram_data_elts, fuchsian_index, nu2, autmuO_norms, is_split and scalar_label) depend on Magma's random state, so the files were written with the seed fixed, one Magma session per file, from the root of the repository:
 ```
-magma -S 1 D:=<order> deg:=<deg> k:=1 N:=<N> data/genera-tables/generate.m < /dev/null
+magma -S 1 D:=<order> deg:=<deg> k:=<k> N:=<N> data/genera-tables/generate.m < /dev/null
 ```
-for instance
+where ```D``` defaults to 6 and ```k``` to 1, and a ```k``` past ```#PolarizedOrderClasses(O, deg)``` is an error; for instance
 ```
 for deg in 1 2 6; do for N in 1 2 3 4 6; do
   magma -S 1 D:=6 deg:=$deg k:=1 N:=$N data/genera-tables/generate.m < /dev/null
 done; done
 ```
-for $D = 6$. A session that writes several files gives other, equally valid rows, even with ```SetSeed(1)``` before each. With Magma V2.30-1, two runs gave byte-identical $D = 6$ files. The whole set took 7.8 CPU hours (2.1 hours on four processes); the longest file is ```genera-D94-deg94-k1-N6.m```, at 756 s, and the $D = 6$ files take 647 s in all.
+for $D = 6$. A session that writes several files gives other, equally valid rows, even with ```SetSeed(1)``` before each. With Magma V2.30-1, two runs gave byte-identical $D = 6$ files. The $k = 1$ files took 7.8 CPU hours (2.1 hours on four processes); the longest is ```genera-D94-deg94-k1-N6.m```, at 756 s, and the $D = 6$ files take 647 s in all. The $k \ge 2$ files took 3.3 CPU hours (22 minutes on ten processes); the longest is ```genera-D77-deg7-k2-N6.m```, at 272 s. Regenerating a $k = 1$ file must not list the classes first: the representative is the same element, but the random state is not, and with it the labels.
 
 We also ran
 ```

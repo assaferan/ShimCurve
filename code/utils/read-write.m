@@ -159,7 +159,7 @@ intrinsic GeneraTableToRecords(label::MonStgElt,del::RngIntElt,N::RngIntElt : k:
 {The rows of data/genera-tables/genera-D<label>-deg<del>-k<k>-N<N>.m, label
  the order label (6, or 6.30 for an Eichler order) and k the class of the
  polarized order in PolarizedOrderClasses (the last component of mu_label),
- as records: see GeneraFileToRecords for the filters. Only k = 1 is
+ as records: see GeneraFileToRecords for the filters. Every class k is
  tabulated. Run from the root of the repository.}
   filename:=Sprintf("data/genera-tables/genera-D%o-deg%o-k%o-N%o.m",label,del,k,N);
   return GeneraFileToRecords(filename : genus:=genus, fuchsindex:=fuchsindex, endogroup:=endogroup, torsioninvariants:=torsioninvariants, AutmuOnorms:=AutmuOnorms, sort:=sort);

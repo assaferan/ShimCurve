@@ -1,22 +1,15 @@
-// Writes data/genera-tables/genera-D<order>-deg<deg>-k<k>-N<N>.m, <order>
-// the order label: discB for a maximal order (6), discB.discO for an Eichler
-// order (6.30), with its basis from quaternion-orders.txt, and k the class of
-// (O, +-mu) in PolarizedOrderClasses. Run from the root of the repository,
-// one Magma session per file, with the seed fixed:
+// Writes data/genera-tables/genera-D<order>-deg<deg>-k<k>-N<N>.m for class k of
+// PolarizedOrderClasses(O, deg). Run from the repository root, one session per
+// file, with the seed fixed (README.md, "Data for LMFDB", has the details):
 //   magma -S 1 D:=6.30 deg:=1 k:=1 N:=4 data/genera-tables/generate.m < /dev/null
-// D defaults to 6 and k to 1; only k = 1 is supported. The labels of the
-// subgroups depend on the random state, so a session without -S 1, or one
-// running several files, gives other, equally valid rows (even with
-// SetSeed(1) before each file).
 AttachSpec("spec");
 if not assigned D then D := "6"; end if;
 lab := [StringToInteger(x) : x in Split(D, ".")];
 deg := StringToInteger(deg);
 N := StringToInteger(N);
 if not assigned k then k := "1"; end if;
-if StringToInteger(k) ne 1 then
-  error "generate.m: only the class k = 1 of PolarizedOrderClasses is supported yet, not k = " cat k;
-end if;
+kk := StringToInteger(k);
+if kk lt 1 then error "generate.m: k must be a positive integer, not " cat k; end if;
 // O has the basis stored for D in quaternion-orders.txt, in whose
 // coordinates the generators column is written
 row := [];
@@ -42,8 +35,18 @@ else
   O := QuaternionOrder(bas);
   assert IsEichler(O) and Discriminant(O) eq lab[2];
 end if;
-tr, mu := HasPolarizedElementOfDegree(O, deg);
-assert tr;
+if kk eq 1 then
+  // the same mu as class 1, but listing every class first changes the random
+  // state, hence the labels and generators: keep the shipped k = 1 files
+  tr, mu := HasPolarizedElementOfDegree(O, deg);
+  assert tr;
+else
+  cls := PolarizedOrderClasses(O, deg);
+  if kk gt #cls then
+    error Sprintf("generate.m: k = %o, but %o in degree %o has %o classes in PolarizedOrderClasses", kk, D, deg, #cls);
+  end if;
+  mu := cls[kk]`mu;
+end if;
 t := Cputime();
 subs := GenerateDataForGerbiestSurjectiveH(O, mu, N);
 // the file name takes k from mu_label: check it is the class asked for

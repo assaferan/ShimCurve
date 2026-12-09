@@ -30,6 +30,7 @@ RunTestFile("tests/regression_polarized_classes.m", chimp_spec);
 RunTestFile("tests/regression_gerbiness.m", chimp_spec);
 RunTestFile("tests/regression_aut_mu_O.m", chimp_spec);
 RunTestFile("tests/regression_polarized_writers.m", chimp_spec);
+RunTestFile("tests/regression_genera_generate.m", chimp_spec);
 RunTestFile("tests/data_roundtrip.m", chimp_spec);
 RunTestFile("tests/regression_mod2_image.m", chimp_spec);
 RunTestFile("tests/regression_mod2_image_cm.m", chimp_spec);
